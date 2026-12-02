@@ -81,6 +81,11 @@ function fmtNum(n) {
   return sign + text + units[i];
 }
 
+/** 畫面上顯示的戰力數字：calcPower × CONFIG.power.displayScale（v1.4：劍修、法修和改版前的數字差不多；不影響任何比較） */
+function fmtPower(power) {
+  return fmtNum(Math.round(power * CONFIG.power.displayScale));
+}
+
 /** 依屬性種類格式化數值 */
 function fmtStat(key, value) {
   const def = CONFIG.statDefs[key];
@@ -144,7 +149,7 @@ function renderBattleHeader() {
   if ($('#battle-area').dataset.scene !== scene) $('#battle-area').dataset.scene = scene;
   $('#btn-quit-dungeon').classList.toggle('hidden', !inDungeon);
   $button('#btn-stage-select').disabled = inDungeon;
-  $('#power-value').textContent = fmtNum(getCurrentPower());
+  $('#power-value').textContent = fmtPower(getCurrentPower());
   if (inDungeon) {
     const cfg = CONFIG.dungeons[dungeonRun.type];
     setHTML($('#stage-label'), `${ri(cfg.icon)}${cfg.name}`);
@@ -157,7 +162,7 @@ function renderBattleHeader() {
   const total = getCurrentTotal();
   const frontier = getFrontierStage();
   setHTML($('#stage-label'), `${formatStage(total)}${tribulationTag()} ▾`);
-  $('#power-value').textContent = fmtNum(getCurrentPower());
+  $('#power-value').textContent = fmtPower(getCurrentPower());
 
   const farming = !state.stage.autoAdvance;
   $('#farm-badge').classList.toggle('hidden', !farming);
@@ -591,7 +596,7 @@ function itemCardHTML(item, tag) {
   return `<div class="item-card" style="border-color:${rarity.color}">
     <div class="item-tag">${tag}</div>
     <div class="item-name" style="color:${rarity.color}">${ri(slotInfo.icon)}${itemDisplayName(item)}</div>
-    <div class="item-meta">${item.level} 級・${slotInfo.name}・戰力 ${fmtNum(item.power)}</div>
+    <div class="item-meta">${item.level} 級・${slotInfo.name}・戰力 ${fmtPower(item.power)}</div>
     ${mains}${subs}
     ${itemExtraHTML(item)}
   </div>`;
@@ -666,7 +671,7 @@ function showCompare(item) {
     .join('');
 
   const deltaCls = delta >= 0 ? 'up' : 'down';
-  const deltaText = (delta >= 0 ? '+' : '') + fmtNum(delta);
+  const deltaText = (delta >= 0 ? '+' : '') + fmtPower(delta);
   const remaining = state.pendingItems.length - 1;
   const setNote = setChangeHTML(item, delta);
 

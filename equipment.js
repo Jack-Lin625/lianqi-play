@@ -196,9 +196,19 @@ function getStatBonuses(equipped = state.equipped, minSetRealm = 0) {
   return [getDaoBonus(), getBeastBonus(), getSetBonus(equipped, minSetRealm), getEnhanceMilestoneBonus(), getAscStatBonus(), getCodexSetBonus()];
 }
 
-/** 戰力要額外折算的戰鬥能力：道途技能、靈獸自動攻擊 */
+/**
+ * 戰力要額外折算的戰鬥能力：道途技能、靈獸自動攻擊、仙品特效、
+ * 一般攻擊減傷（羈絆、強化里程碑）、護命機率、護體換算減傷用的參考攻擊（目前最高關卡的主線 Boss，天劫前）
+ */
 function getPowerExtras(equipped = state.equipped) {
-  return { skill: getDaoSkill(), pets: getDeployedBeastAttacks(), effects: getEquippedEffects(equipped) };
+  return {
+    skill: getDaoSkill(),
+    pets: getDeployedBeastAttacks(),
+    effects: getEquippedEffects(equipped),
+    fx: getHeroFx(),
+    survive: getAscSurviveChance(),
+    refAtk: getMonsterStats(getMaxStage(), true).atk,
+  };
 }
 
 /** 套用技能冷卻縮減後的技能／靈獸攻擊（cdr 來自詞條與套裝） */
@@ -208,47 +218,79 @@ function withCdr(skill, cdr) {
 }
 
 /**
- * 戰力公式（只用於顯示與比較）
- * @param {Object} s      最終屬性
- * @param {Object} extras { skill: 道途技能, pets: 靈獸攻擊清單 }（可省略）
+ * 平均減傷（0～1，v1.4）：1 − Π（1 − 各項）
+ * 道途護盾（減傷 × 持續 ÷ 冷卻）、靈獸 4 星減傷（× 持續 ÷ 冷卻）、一般攻擊減傷、仙品護身（機率 × 減傷）、
+ * 護體（battle.js 的 applyDefense：護體×k ÷（護體×k ＋ 參考攻擊））
  */
-function calcPower(s, extras = {}) {
+function calcAvgReduction(s, extras) {
+  let keep = 1;
+  const sk = withCdr(extras.skill, s.cdr);
+  if (sk && sk.type === 'shield') keep *= 1 - sk.reduction * Math.min(1, sk.duration / sk.cooldown);
+  for (const pet of extras.pets || []) {
+    const e = pet.star4;
+    if (e && e.buffDmgTaken) keep *= 1 - e.buffDmgTaken * Math.min(1, e.buffSec / withCdr(pet, s.cdr).cooldown);
+  }
+  const fx = extras.fx || {};
+  if (fx.attackTakenReduce) keep *= 1 - fx.attackTakenReduce;
+  for (const e of extras.effects || []) if (e.type === 'guard') keep *= 1 - e.chance * e.reduction;
+  const ref = extras.refAtk || 0;
+  if (ref > 0) {
+    const dk = s.def * CONFIG.battle.defRatioK;
+    keep *= 1 - dk / (dk + ref);
+  }
+  return 1 - keep;
+}
+
+/** 有效氣血（v1.4）：氣血 ×（1 ＋ 回血）÷（1 − 平均減傷）÷（1 − 閃避）×（1 ＋ 護命機率 × ehpSurvive） */
+function calcEffectiveHp(s, extras) {
+  const p = CONFIG.power;
+  let heal = 0;
+  for (const e of extras.effects || []) if (e.type === 'heal') heal += e.chance * e.pct * s.spd * p.ehpHealSec;
+  for (const pet of extras.pets || []) if (pet.star4 && pet.star4.healPct) heal += (pet.star4.healPct * p.ehpHealSec) / withCdr(pet, s.cdr).cooldown;
+  const red = Math.min(0.95, calcAvgReduction(s, extras));
+  return ((s.hp * (1 + heal)) / (1 - red) / (1 - Math.min(0.95, s.dodge || 0))) * (1 + (extras.survive || 0) * p.ehpSurvive);
+}
+
+/** 進攻（v1.4）：普攻、會心、攻速、吸血、傷害技能、靈獸攻擊、仙品雷擊／迴響／斬殺 */
+function calcOffense(s, extras) {
   const p = CONFIG.power;
   const base = CONFIG.baseStats;
-  const power =
+  const sk = withCdr(extras.skill, s.cdr);
+  let fxDmg = 0;
+  for (const e of extras.effects || []) {
+    if (e.type === 'thunder') fxDmg += s.atk * s.spd * e.chance * e.mult * p.skillDamage;
+    else if (e.type === 'echo') fxDmg += s.atk * s.spd * e.chance * p.atk;
+    else if (e.type === 'execute') fxDmg += s.atk * p.atk * e.bonus * e.threshold;
+  }
+  return (
     s.atk * p.atk +
-    s.hp * p.hp +
-    s.def * p.def +
     s.atk * s.spd * (s.critRate * (s.critDmg - 1)) * p.crit +
     s.atk * (s.spd - base.spd) * p.spdBonus +
     s.atk * s.spd * s.lifesteal * p.lifesteal +
-    s.hp * s.dodge * p.dodge +
-    calcSkillPower(s, withCdr(extras.skill, s.cdr)) +
+    (sk && sk.type === 'damage' ? s.atk * (sk.mult / sk.cooldown) * p.skillDamage : 0) +
     (extras.pets || []).reduce((sum, pet) => sum + s.atk * (pet.mult / withCdr(pet, s.cdr).cooldown) * p.skillDamage, 0) +
-    calcEffectPower(s, extras.effects);
-  return Math.round(power);
+    fxDmg
+  );
 }
 
-/** 道途技能折算的戰力 */
-function calcSkillPower(s, skill) {
-  if (!skill) return 0;
-  const p = CONFIG.power;
-  if (skill.type === 'damage') return s.atk * (skill.mult / skill.cooldown) * p.skillDamage;
-  if (skill.type === 'shield') {
-    // 平均減傷比例 → 有效血量增幅
-    const avg = skill.reduction * Math.min(1, skill.duration / skill.cooldown);
-    return s.hp * p.hp * (avg / (1 - avg)) * p.skillShield;
-  }
-  return 0;
+/**
+ * 戰力公式（v1.4，只用於顯示與比較）：2 × √（進攻 × hp係數 × 有效氣血）
+ * 畫面顯示時再乘 CONFIG.power.displayScale（ui.js 的 fmtPower）
+ * @param {Object} s      最終屬性
+ * @param {Object} extras getPowerExtras()（可省略；省略時不算技能、靈獸、特效、護體減傷）
+ */
+function calcPower(s, extras = {}) {
+  return Math.round(2 * Math.sqrt(Math.max(0, calcOffense(s, extras)) * CONFIG.power.hp * calcEffectiveHp(s, extras)));
 }
 
-/** 這件裝備單獨的戰力 = (裸裝 + 此裝備) 的戰力 - 裸裝戰力（不含道途，讓法寶之間比較基準一致） */
+/** 這件裝備單獨的戰力 = (裸裝 + 此裝備) 的戰力 - 裸裝戰力（不含道途，讓法寶之間比較基準一致；護體照目前最高關卡換算減傷） */
 function calcItemPower(item) {
   /** @type {Record<Slot, Item|null>} */
   const empty = /** @type {any} */ ({});
   CONFIG.slotOrder.forEach((slot) => (empty[slot] = null));
   const withItem = { ...empty, [item.slot]: item };
-  return calcPower(calcStats(withItem, {}, {}, {})) - calcPower(calcStats(empty, {}, {}, {}));
+  const ex = { refAtk: getMonsterStats(getMaxStage(), true).atk };
+  return calcPower(calcStats(withItem, {}, {}, {}), ex) - calcPower(calcStats(empty, {}, {}, {}), ex);
 }
 
 /** 目前角色的最終屬性 */

@@ -182,23 +182,6 @@ function getEquippedEffects(equipped = state.equipped) {
   return out;
 }
 
-/** 仙品特效折算的戰力（粗估，只用於顯示與比較） */
-function calcEffectPower(s, effects) {
-  const p = CONFIG.power;
-  let total = 0;
-  for (const e of effects || []) {
-    if (e.type === 'thunder') total += s.atk * s.spd * e.chance * e.mult * p.skillDamage;
-    else if (e.type === 'echo') total += s.atk * s.spd * e.chance * p.atk;
-    else if (e.type === 'execute') total += s.atk * p.atk * e.bonus * e.threshold;
-    else if (e.type === 'heal') total += s.hp * p.hp * e.chance * e.pct * s.spd * p.healEffect;
-    else if (e.type === 'guard') {
-      const avg = e.chance * e.reduction;
-      total += s.hp * p.hp * (avg / (1 - avg));
-    }
-  }
-  return total;
-}
-
 // ---------- 部位強化 ----------
 
 /** @param {Slot} slot */

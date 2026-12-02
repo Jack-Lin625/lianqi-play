@@ -107,14 +107,33 @@ function getFighterAtk(f) {
 }
 
 /**
+ * 減掉護體後的傷害（v1.4，PLAN.md 2.34）
+ * - 妖獸打主角：比例減傷，傷害 = power × (1 − 護體×k ÷ (護體×k ＋ 參考攻擊))；參考攻擊 = 妖獸天劫前的攻擊（refAtk，沒有時用 atk）
+ * - 主角打妖獸：照舊 power − 護體 × defFactor
+ * 兩種都最少 power × minDamageRatio
+ * @param {Fighter} attacker
+ * @param {Fighter} target
+ * @param {number} power 攻擊力 × 倍率
+ * @param {number} def 目標的護體（已扣掉穿透）
+ */
+function applyDefense(attacker, target, power, def) {
+  const cfg = CONFIG.battle;
+  if (target.isHero) {
+    const ref = attacker.refAtk || attacker.atk;
+    const dk = Math.max(0, def) * cfg.defRatioK;
+    return Math.max(power * (1 - dk / (dk + ref)), power * cfg.minDamageRatio);
+  }
+  return Math.max(power - def * cfg.defFactor, power * cfg.minDamageRatio);
+}
+
+/**
  * 依倍率計算一次技能類傷害（受防禦影響、不會暴擊）
  * @param {number} [pierceDef] 無視目標護體的比例（天賦「破甲神雷」）
  */
 function calcSkillDamage(attacker, target, mult, pierceDef = 0) {
-  const cfg = CONFIG.battle;
   const power = getFighterAtk(attacker) * mult;
   const def = target.def * (1 - pierceDef);
-  return Math.max(1, Math.round(Math.max(power - def * cfg.defFactor, power * cfg.minDamageRatio)));
+  return Math.max(1, Math.round(applyDefense(attacker, target, power, def)));
 }
 
 /**
@@ -161,7 +180,7 @@ function rollAttack(attacker, defender, forceCrit = false) {
     return { damage: 0, crit: false, dodged: true };
   }
   const atk = getFighterAtk(attacker);
-  let dmg = Math.max(atk - defender.def * cfg.defFactor, atk * cfg.minDamageRatio);
+  let dmg = applyDefense(attacker, defender, atk, defender.def);
   const crit = forceCrit || Math.random() < attacker.critRate + getPetBuff(attacker, 'critRate'); // 靈狐 4 星
   if (crit) dmg *= attacker.critDmg + getPetBuff(attacker, 'critDmg'); // 靈狐覺醒技：會心傷害 +
   // 護腕 +12：會心時再追加傷害

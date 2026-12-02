@@ -19,7 +19,7 @@ const CONFIG = {
   },
 
   // ---------- 版本（路線圖 C4）：sw.js 的 VERSION 要一樣；發布新版時兩個一起改，玩家才會看到「有新版本」 ----------
-  app: { version: '1.3.0' },
+  app: { version: '1.4.0' },
 
   // ---------- 存檔保護（路線圖 C1，PLAN.md 2.26；backup.js） ----------
   //   自動備份：最多 slots 份（最舊的先刪），每 intervalMinutes 分鐘在線一份、每天第一次上線一份；存在 localStorage 的 autoKey
@@ -91,26 +91,25 @@ const CONFIG = {
   },
 
   // ---------- 戰力公式係數 ----------
-  // 戰力 = atk×atk + hp×hp + def×def
-  //      + atk × spd × (critRate × (critDmg - 1)) × crit
-  //      + atk × (spd - 基礎攻速) × spdBonus     ← 讓攻速裝備也反映在戰力上（設 0 即關閉）
-  //      + atk × spd × lifesteal × lifesteal
-  //      + hp × dodge × dodge
+  // v1.4（2026-11-28 使用者決定，PLAN.md 2.34）：戰力 = 2 × √（進攻 × hp × 有效氣血），只用於顯示與比較
+  //   進攻 = atk×atk + atk × spd × (critRate × (critDmg - 1)) × crit + atk × (spd - 基礎攻速) × spdBonus
+  //        + atk × spd × lifesteal × lifesteal + 傷害技能、靈獸攻擊（atk × 倍率 ÷ 冷卻 × skillDamage）
+  //        + 仙品雷擊（atk × spd × 機率 × 倍率 × skillDamage）、迴響（atk × spd × 機率 × atk）、斬殺（atk × atk × 加成 × 門檻）
+  //   有效氣血 = 氣血 ×（1 ＋ 回血）÷（1 − 平均減傷）÷（1 − 閃避）×（1 ＋ 護命機率 × ehpSurvive）
+  //     回血 = 仙品回血（機率 × 比例 × spd × ehpHealSec）＋ 靈獸 4 星回血（比例 × ehpHealSec ÷ 冷卻）
+  //     平均減傷 = 1 − Π（1 − 各項）：道途護盾（減傷 × 持續 ÷ 冷卻）、靈獸 4 星減傷（× 持續 ÷ 冷卻）、
+  //       一般攻擊減傷（羈絆、強化里程碑）、仙品護身（機率 × 減傷）、護體（battle.defRatioK，參考攻擊 = 目前最高關卡的 Boss 攻擊）
+  //   畫面顯示的戰力再乘 displayScale（讓劍修、法修改版前後的數字差不多；不影響任何比較）
   power: {
     atk: 2,
     hp: 0.2,
-    def: 1.5,
     crit: 3,
     spdBonus: 2,
     lifesteal: 8,
-    dodge: 1,
-    // 道途技能折算戰力：
-    //   傷害技能 = atk × (倍率 / 冷卻秒數) × skillDamage（等於每秒多出的攻擊次數）
-    //   減傷技能 = hp × hp係數 × 有效血量增幅 × skillShield
     skillDamage: 2,
-    skillShield: 1,
-    // 仙品「回血」特效折算戰力：氣血 × hp係數 × 機率 × 回血比例 × 身法 × healEffect
-    healEffect: 10,
+    ehpSurvive: 0.5,
+    ehpHealSec: 5,
+    displayScale: 2.7,
   },
 
   // ---------- 裝備部位 ----------
@@ -327,7 +326,9 @@ const CONFIG = {
   // ---------- 戰鬥 ----------
   battle: {
     tickSec: 0.05, // 戰鬥邏輯固定步長（秒），越小越精確
-    defFactor: 0.5, // 基礎傷害 = max(atk - def × defFactor, atk × minDamageRatio)
+    defFactor: 0.5, // 基礎傷害 = max(atk - def × defFactor, atk × minDamageRatio)（主角打妖獸）
+    // v1.4（PLAN.md 2.34）：妖獸打主角改成比例減傷：傷害 = 攻擊 × (1 − 護體×k ÷ (護體×k ＋ 妖獸天劫前的攻擊))，最少 atk × minDamageRatio
+    defRatioK: 10,
     minDamageRatio: 0.1,
     maxCatchupSec: 3600, // 分頁在背景 / 被節流時，回來最多補算幾秒戰鬥（更久的交給離線收益）
     maxVisualSteps: 20, // 一次補算超過這麼多步就不播放傷害數字等特效
@@ -349,6 +350,8 @@ const CONFIG = {
   monster: {
     hpBase: 40,
     atkBase: 6,
+    // v1.4（PLAN.md 2.34）：全部妖獸的攻擊倍率（主線、鎮妖塔、秘境；護體改比例減傷、戰力公式改版後的主線補償）
+    atkComp: 1.6,
     defBase: 2,
     growth: 1.07, // 原規格 1.12，第二階段模擬後調整
     spd: 0.8,
@@ -719,14 +722,15 @@ const CONFIG = {
         tiers: [
           // 6-2 平衡（方案 A4，使用者已確認）：開戰立即開護體＋攻擊加成
           // 2026-11-14 調整（使用者同意 A＋B）：攻擊 +5%／+10% → +0%／+5%
+          // v1.4（2026-11-29 使用者決定，PLAN.md 2.34 第 17 段）：氣血 +40／60% → +30／40%、護體 +20／35% → +5／10%、攻擊 +0／5% → +20／25%
           {
             name: '體修',
-            bonus: { hpPct: 0.4, defPct: 0.2, atkPct: 0 },
+            bonus: { hpPct: 0.3, defPct: 0.05, atkPct: 0.2 },
             skill: { name: '金剛不壞', type: 'shield', cooldown: 10, duration: 3, reduction: 0.5, castAtStart: true },
           },
           {
             name: '體聖',
-            bonus: { hpPct: 0.6, defPct: 0.35, atkPct: 0.05 },
+            bonus: { hpPct: 0.4, defPct: 0.1, atkPct: 0.25 },
             skill: { name: '不滅金身', type: 'shield', cooldown: 9, duration: 4, reduction: 0.6, castAtStart: true },
           },
         ],
@@ -1330,7 +1334,9 @@ const CONFIG = {
     //   劍修、法修的實力天劫不變；體修的護體在 Boss 不再一擊秒殺時有用，第 28 天從比劍修少 0.8 層變成多約 0.3 層
     // v1.2 Z1（2026-11-25 使用者決定，PLAN.md 2.31）：氣血 1.3 → 1.37、攻擊 1.23 → 1.12（Boss 一擊約主角氣血的 2 倍，劍修、法修的氣血有價值）；
     //   shieldPierce：天劫（1 重以上）的主線妖獸無視主角護盾減傷的比例（體修的護盾在天劫裡 × 0.25；天劫 0 層、鎮妖塔、秘境不受影響）
-    tribulation: { hpMult: 1.37, atkMult: 1.12, shieldPierce: 0.75, pointsPerTier: 0.3, aboveCleared: 1 },
+    // v1.4（2026-11-29 使用者決定，PLAN.md 2.34 第 17 段）：氣血 1.37 → 1.35、穿透 0.75 → 1、1 重以上攻擊另外 × atkFlat（不影響每重的成長）
+    //   每重倍率 = hpMult^重數（Math.pow 直接算，不累乘、不取整）
+    tribulation: { hpMult: 1.35, atkMult: 1.12, atkFlat: 2.25, shieldPierce: 1, pointsPerTier: 0.3, aboveCleared: 1 },
     // 飛升天賦：每級花費 = round(cost × costGrowth^目前等級)；max 省略 = 沒有上限
     //   kind：stat 屬性、resource 資源、convenience 便利
     //   atk／hp：攻擊／氣血 × (1 + per × 等級)，與其他加成相乘

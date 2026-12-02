@@ -76,7 +76,7 @@ function getMonsterStats(total, isBoss) {
   const g = Math.pow(m.growth, total);
   const stats = {
     hp: m.hpBase * g,
-    atk: m.atkBase * g,
+    atk: m.atkBase * g * m.atkComp, // v1.4：全部妖獸攻擊補償（CONFIG.monster.atkComp）
     def: m.defBase * g,
     spd: m.spd,
     critRate: m.critRate,
@@ -110,6 +110,7 @@ function createMonster(total, isBoss) {
   if (isBoss && chapter >= CONFIG.boss.mainHpCompFromChapter) stats.hp *= CONFIG.boss.mainHpComp; // 主線 Boss 氣血補償（第 mainHpCompFromChapter 章起）
   // 飛升：天劫（這一輪主線妖獸氣血 × hpMult^層數、攻擊 × atkMult^層數）
   const trib = getTribulationMult();
+  const refAtk = stats.atk; // v1.4：天劫前的攻擊（主角護體的比例減傷用，battle.js 的 applyDefense）
   stats.hp *= trib.hp;
   stats.atk *= trib.atk;
   const fighter = createFighter(stats, {
@@ -121,6 +122,7 @@ function createMonster(total, isBoss) {
     dmgTakenMult: isBoss ? getAscBossDamageMult() : 1, // 誅魔（飛升天賦）：主角對主線 Boss 的傷害倍率（battle.js 的 getDmgTakenMult）
   });
   fighter.shieldPierce = getTribulationShieldPierce(); // v1.2：天劫穿透護體（battle.js 的護盾減傷）
+  fighter.refAtk = refAtk;
   return fighter;
 }
 
@@ -147,6 +149,7 @@ const stageRun = {
 function createHero() {
   const s = getCurrentStats();
   const hero = createFighter(s, { name: '修士', emoji: 'hero' });
+  hero.isHero = true; // v1.4：妖獸打主角用比例減傷（battle.js 的 applyDefense）
   setFighterSkill(hero, withCdr(getDaoSkill(), s.cdr), false);
   setFighterPets(hero, getDeployedBeastAttacks().map((a) => withCdr(a, s.cdr)));
   hero.effects = getEquippedEffects();

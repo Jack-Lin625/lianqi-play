@@ -149,7 +149,8 @@ function getAscChestSpeedMult() {
  */
 function getTribulationMult(tier = state.ascension.tier) {
   const c = CONFIG.ascension.tribulation;
-  return { hp: Math.pow(c.hpMult, tier), atk: Math.pow(c.atkMult, tier) };
+  // v1.4：1 重以上攻擊另外 × atkFlat；每重倍率用 Math.pow 直接算（不累乘、不取整，tests/v14-defense.test.js 鎖住數值）
+  return { hp: Math.pow(c.hpMult, tier), atk: Math.pow(c.atkMult, tier) * (tier > 0 ? c.atkFlat : 1) };
 }
 
 /** 天劫穿透護體：天劫 1 重以上時，主線妖獸無視主角護盾減傷的比例（v1.2 Z1） */
