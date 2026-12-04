@@ -19,7 +19,7 @@ const CONFIG = {
   },
 
   // ---------- 版本（路線圖 C4）：sw.js 的 VERSION 要一樣；發布新版時兩個一起改，玩家才會看到「有新版本」 ----------
-  app: { version: '1.4.0' },
+  app: { version: '1.5.0' },
 
   // ---------- 存檔保護（路線圖 C1，PLAN.md 2.26；backup.js） ----------
   //   自動備份：最多 slots 份（最舊的先刪），每 intervalMinutes 分鐘在線一份、每天第一次上線一份；存在 localStorage 的 autoKey
@@ -91,6 +91,8 @@ const CONFIG = {
   },
 
   // ---------- 戰力公式係數 ----------
+  // v1.5（2026-12-02 使用者決定，PLAN.md 2.35）：戰力 = 2 × 進攻^α ×（hp × 有效氣血）^(1 − α)，α 依道途（alpha）；
+  //   身法 spdBonus 2 → 4、會心 crit 3 → 6（三條道途共用）。用於顯示、換裝、自動開爐；上陣組合改由「試煉比較」（beastTrial）決定
   // v1.4（2026-11-28 使用者決定，PLAN.md 2.34）：戰力 = 2 × √（進攻 × hp × 有效氣血），只用於顯示與比較
   //   進攻 = atk×atk + atk × spd × (critRate × (critDmg - 1)) × crit + atk × (spd - 基礎攻速) × spdBonus
   //        + atk × spd × lifesteal × lifesteal + 傷害技能、靈獸攻擊（atk × 倍率 ÷ 冷卻 × skillDamage）
@@ -99,18 +101,28 @@ const CONFIG = {
   //     回血 = 仙品回血（機率 × 比例 × spd × ehpHealSec）＋ 靈獸 4 星回血（比例 × ehpHealSec ÷ 冷卻）
   //     平均減傷 = 1 − Π（1 − 各項）：道途護盾（減傷 × 持續 ÷ 冷卻）、靈獸 4 星減傷（× 持續 ÷ 冷卻）、
   //       一般攻擊減傷（羈絆、強化里程碑）、仙品護身（機率 × 減傷）、護體（battle.defRatioK，參考攻擊 = 目前最高關卡的 Boss 攻擊）
-  //   畫面顯示的戰力再乘 displayScale（讓劍修、法修改版前後的數字差不多；不影響任何比較）
+  //   畫面顯示的戰力再乘 displayScale[道途]（v1.5：依道途，讓第 29 天中位數角色的數字和 1.4.0 差 ±5% 內；不影響任何比較）
+  //   none：還沒選道途（α 0.5 = v1.4 的公式）
   power: {
     atk: 2,
     hp: 0.2,
-    crit: 3,
-    spdBonus: 2,
+    crit: 6,
+    spdBonus: 4,
     lifesteal: 8,
     skillDamage: 2,
     ehpSurvive: 0.5,
     ehpHealSec: 5,
-    displayScale: 2.7,
+    alpha: { none: 0.5, sword: 0.35, spell: 0.4, body: 0.475 },
+    displayScale: { none: 2.7, sword: 3.81, spell: 3.13, body: 2.19 }, // 第 29 天中位數和 1.4.0 差：劍修 +1.3%／−2.2%、法修 −0.4%／+0.1%（α 0.4）、體修 −1.6%／+1.8%（2／4 小時）
   },
+
+  // ---------- 試煉比較（v1.5，PLAN.md 2.35；beast-trial.js） ----------
+  // 靈獸頁的按鈕：每一組上陣組合各自挑戰最終 Boss（滿戰意、天劫層數 = 試煉層），估計勝率 50% 的天劫層數，列出前 top 組
+  //   1. 用目前組合，每層 scanGames 場，找出勝率 ≥ 50% 的最高層 T0
+  //   2. 從 T0 起每一組每層 games 場，找到勝率跨過 50% 的兩層，線性內插出 50% 的層數（連續值）
+  //   seed：固定亂數種子（同一個角色、同一個狀態結果相同）；approx：和目前組合差距小於這個值時顯示「≈」（低於精度）
+  //   step：戰鬥步長（秒；和模擬工具、實力天劫探測相同）
+  beastTrial: { scanGames: 20, games: 80, maxTier: 60, top: 3, approx: 0.2, seed: 20261202, step: 0.1 },
 
   // ---------- 裝備部位 ----------
   // main：部位基礎值（主屬性），實際數值 = 基礎值 × (1 + 裝備等級 × levelScale) × 品質倍率 × 隨機浮動
@@ -769,13 +781,13 @@ const CONFIG = {
       fox: { name: '靈狐', icon: 'b-fox', color: '#a0522d', desc: '通人性的白狐，狐火可焚妖邪',
         passive: { atkPct: 0.04 }, skill: { name: '狐火', cooldown: 4, mult: 1.2 } },
       turtle: { name: '玄龜', icon: 'b-turtle', color: '#2f5f6b', desc: '背負玄甲，壽與天齊',
-        passive: { hpPct: 0.04 }, skill: { name: '玄甲衝撞', cooldown: 6, mult: 1.6 } },
+        passive: { hpPct: 0.02 }, skill: { name: '玄甲衝撞', cooldown: 6, mult: 1.6 } }, // v1.5（PLAN.md 2.35，E5）：氣血 4% → 2%
       bird: { name: '赤焰鳥', icon: 'b-bird', color: '#b3261e', desc: '浴火而生，羽翼燃燒不滅之焰',
-        passive: { critRate: 0.02 }, skill: { name: '赤焰焚天', cooldown: 5, mult: 1.8 } },
+        passive: { critRate: 0.02, critDmg: 0.5 }, skill: { name: '赤焰焚天', cooldown: 5, mult: 1.8 } }, // v1.5（E5）：加會心傷害 +0.50
       marten: { name: '雷貂', icon: 'b-marten', color: '#6b3f95', desc: '迅如奔雷，爪帶電光',
         passive: { spd: 0.04 }, skill: { name: '奔雷爪', cooldown: 3, mult: 0.9 } },
       crane: { name: '白鶴', icon: 'b-crane', color: '#4a6b6b', desc: '仙人座騎，所到之處靈氣匯聚',
-        passive: { goldPct: 0.08 }, skill: { name: '鶴唳九霄', cooldown: 6, mult: 1.4 } },
+        passive: { goldPct: 0.08, defPct: 0.08 }, skill: { name: '鶴唳九霄', cooldown: 6, mult: 1.4 } }, // v1.5（E5）：加護體 +8%
       qilin: { name: '麒麟', icon: 'b-qilin', color: '#b5791c', desc: '上古瑞獸，只以仙品之姿現世',
         onlyRarity: 5, passive: { atkPct: 0.03, hpPct: 0.03 }, skill: { name: '麒麟踏焰', cooldown: 5, mult: 2.5 } },
     },

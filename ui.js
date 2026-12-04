@@ -81,9 +81,9 @@ function fmtNum(n) {
   return sign + text + units[i];
 }
 
-/** 畫面上顯示的戰力數字：calcPower × CONFIG.power.displayScale（v1.4：劍修、法修和改版前的數字差不多；不影響任何比較） */
+/** 畫面上顯示的戰力數字：calcPower × 道途的顯示倍率（v1.5：第 29 天的數字和 1.4.0 差不多；不影響任何比較） */
 function fmtPower(power) {
-  return fmtNum(Math.round(power * CONFIG.power.displayScale));
+  return fmtNum(Math.round(power * getPowerDisplayScale()));
 }
 
 /** 依屬性種類格式化數值 */
@@ -413,6 +413,8 @@ function onGameEvent(name, data) {
       }
       // 道途、二轉等的開放提示改由功能開放表處理（features.js、ui-unlock.js）
       if (data.firstClear) checkUnlocks();
+      // 打倒最終 Boss：試煉比較第一次開放時靈獸頁解鎖、亮紅點（v1.5）
+      if (data.total >= getMaxStage()) { renderBeasts(); renderTabNotices(); }
       renderDaoNotice();
       playSound(data.firstBoss ? 'bossClear' : 'stageClear');
       setBattleHint('');

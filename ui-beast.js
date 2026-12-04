@@ -2,6 +2,7 @@
 /* =========================================================
  * ui-beast.js — 靈獸分頁（從 ui.js 拆出，第五階段 6-4 加入羈絆與升星技能）
  *   孵化、上陣欄位、羈絆一覽（生效中的亮起）、靈獸卡片（升星技能 2／4 星）
+ *   試煉比較（v1.5）在 ui-beast-trial.js
  *   覺醒（B3）的卡片區塊、確認視窗、覺醒共鳴在 ui-beast-awaken.js；魂契與召喚麒麟（v1.1 V3）在 ui-beast-pact.js
  * ========================================================= */
 
@@ -13,7 +14,7 @@ function starsHTML(star) {
 
 /** 被動加成文字 */
 function beastPassiveText(passive) {
-  const label = { atkPct: '攻擊', hpPct: '氣血', defPct: '護體', critRate: '會心率', spd: '身法', goldPct: '靈石掉落' };
+  const label = { atkPct: '攻擊', hpPct: '氣血', defPct: '護體', critRate: '會心率', critDmg: '會心傷害', spd: '身法', goldPct: '靈石掉落' };
   return Object.entries(passive)
     .map(([k, v]) => (k === 'spd' ? `${label[k]} +${v.toFixed(2)}` : `${label[k] || statName(k)} +${(v * 100).toFixed(1)}%`))
     .join('、');
@@ -65,6 +66,7 @@ function renderBeasts(force = false) {
       return `<div class="bond ${bond && bond.id === x.id ? 'on' : ''}"><b>${x.name}</b><span>${who}</span><small>${x.desc}</small></div>`;
     })
     .join('')}</div>`;
+  html += beastTrialHTML(); // 試煉比較（v1.5，ui-beast-trial.js）
   html += `</div>`;
 
   // 圖鑑
@@ -108,6 +110,7 @@ function renderBeasts(force = false) {
   if (hatch) hatch.addEventListener('click', () => onHatch(1));
   bindAwakenButtons(panel);
   bindPactButtons(panel);
+  bindBeastTrialButtons(panel);
   const hatch10 = $('#btn-hatch10');
   if (hatch10) hatch10.addEventListener('click', () => onHatch(10));
   $$('[data-deploy]', panel).forEach((el) =>

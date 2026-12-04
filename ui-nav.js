@@ -114,7 +114,7 @@ function getPageNotices() {
   const n = {
     dungeon: countClaimableDaily() > 0 || !getTowerSweepBlockReason(), // 每日塔俸還沒領（D2）
     dao: (isDaoUnlocked() && !state.dao.path) || canAscendDao() || getPendingTalentTier() > 0,
-    beast: state.beasts.eggs > 0,
+    beast: state.beasts.eggs > 0 || beastTrialHintOn(), // v1.5：靈獸有變化，可以重新試煉比較
     codex: countClaimableCodex() > 0,
     achieve: countClaimableAchievements() > 0,
     signin: canSignIn(),

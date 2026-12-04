@@ -4929,6 +4929,127 @@ body.slowmo .float-num {
   color: var(--jade);
 }
 
+/* 試煉比較（v1.5，ui-beast-trial.js） */
+.trial-box {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--paper-line);
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.trial-box.locked {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.trial-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.trial-head .btn-secondary {
+  width: auto;
+}
+
+/* 紅點：靈獸有變化，可以重新試煉比較（v1.5） */
+#btn-beast-trial {
+  position: relative;
+}
+
+#btn-beast-trial.notice::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--cinnabar-hi);
+  box-shadow: 0 0 0 2px var(--ink-0);
+}
+
+.trial-head small {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.trial-head .btn-secondary {
+  flex: none;
+  min-height: 40px;
+}
+
+.trial-best {
+  margin-top: 8px;
+  font-family: var(--font-title);
+  font-size: 14px;
+  color: var(--jade);
+}
+
+.trial-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.trial-row {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto auto 64px;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border: 1px solid var(--paper-line);
+  border-radius: 3px;
+  color: var(--ink);
+}
+
+.trial-row.current {
+  border-color: var(--jade);
+  box-shadow: inset 0 0 0 1px var(--jade);
+}
+
+.trial-rank {
+  font-family: var(--font-title);
+  color: var(--gold-dk);
+}
+
+.trial-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.trial-tier {
+  font-weight: bold;
+}
+
+.trial-diff {
+  min-width: 44px;
+  text-align: right;
+  color: var(--ink-soft);
+}
+
+.trial-row .btn-secondary {
+  min-height: 40px;
+  padding: 0 8px;
+}
+
+.trial-on {
+  text-align: center;
+  color: var(--jade);
+}
+
+.trial-note {
+  margin-top: 6px;
+}
+
+.trial-note.warn {
+  color: var(--cinnabar);
+}
+
 /* 靈獸覺醒（B3，ui-beast-awaken.js） */
 .beast-card.awakened {
   position: relative;

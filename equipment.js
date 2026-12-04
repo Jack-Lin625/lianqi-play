@@ -273,14 +273,29 @@ function calcOffense(s, extras) {
   );
 }
 
+/** 目前道途的戰力權重 α（v1.5；還沒選道途用 none） */
+function getPowerAlpha(path = state && state.dao ? state.dao.path : null) {
+  const a = CONFIG.power.alpha;
+  return path && a[path] !== undefined ? a[path] : a.none;
+}
+
+/** 目前道途的戰力顯示倍率（v1.5；只影響畫面上的數字） */
+function getPowerDisplayScale(path = state && state.dao ? state.dao.path : null) {
+  const d = CONFIG.power.displayScale;
+  return path && d[path] !== undefined ? d[path] : d.none;
+}
+
 /**
- * 戰力公式（v1.4，只用於顯示與比較）：2 × √（進攻 × hp係數 × 有效氣血）
- * 畫面顯示時再乘 CONFIG.power.displayScale（ui.js 的 fmtPower）
+ * 戰力公式（v1.5，用於顯示、換裝、自動開爐）：2 × 進攻^α ×（hp係數 × 有效氣血）^(1 − α)，α 依道途（v1.4 是 α = 0.5）
+ * 畫面顯示時再乘 getPowerDisplayScale()（ui.js 的 fmtPower）
  * @param {Object} s      最終屬性
  * @param {Object} extras getPowerExtras()（可省略；省略時不算技能、靈獸、特效、護體減傷）
+ * @param {number} [alpha] 進攻的權重（預設目前道途）
  */
-function calcPower(s, extras = {}) {
-  return Math.round(2 * Math.sqrt(Math.max(0, calcOffense(s, extras)) * CONFIG.power.hp * calcEffectiveHp(s, extras)));
+function calcPower(s, extras = {}, alpha = getPowerAlpha()) {
+  const off = Math.max(0, calcOffense(s, extras));
+  const ehp = Math.max(0, CONFIG.power.hp * calcEffectiveHp(s, extras));
+  return Math.round(2 * Math.pow(off, alpha) * Math.pow(ehp, 1 - alpha));
 }
 
 /** 這件裝備單獨的戰力 = (裸裝 + 此裝備) 的戰力 - 裸裝戰力（不含道途，讓法寶之間比較基準一致；護體照目前最高關卡換算減傷） */
@@ -291,6 +306,11 @@ function calcItemPower(item) {
   const withItem = { ...empty, [item.slot]: item };
   const ex = { refAtk: getMonsterStats(getMaxStage(), true).atk };
   return calcPower(calcStats(withItem, {}, {}, {}), ex) - calcPower(calcStats(empty, {}, {}, {}), ex);
+}
+
+/** 重新計算身上與佇列中法寶的單件戰力（v1.5：戰力權重依道途，改修道途後要重算） */
+function refreshItemPowers() {
+  for (const it of [...Object.values(state.equipped), ...(state.pendingItems || [])]) if (it) it.power = calcItemPower(it);
 }
 
 /** 目前角色的最終屬性 */

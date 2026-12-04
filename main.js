@@ -107,6 +107,8 @@ function onStateReplaced() {
   $('#modal-root').innerHTML = '';
   $('#open-result').classList.add('hidden');
   setBattleHint('');
+  refreshItemPowers();
+  initBeastTrialHint();
   initStage();
   syncAutoSettingsUI();
   syncSettingsUI();
@@ -297,6 +299,8 @@ async function init() {
   installIconSprite(); // 水墨圖示（icons.js）
   fillStaticIcons();
   loadGame();
+  refreshItemPowers(); // v1.5：法寶的單件戰力改用目前道途的戰力權重（舊存檔是 v1.4 公式算的）
+  initBeastTrialHint(); // v1.5：試煉比較的紅點以讀檔當下為準（不存檔）
   checkOfflineOnLoad(); // 必須在第一次存檔前計算，否則最後在線時間會被覆蓋
   ensurePassSeason(); // 換季：未領的戰令獎勵寄到信箱
   checkDailyWelfare(); // 每天第一次上線：每日仙玉、新手七日禮、月卡

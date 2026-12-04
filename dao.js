@@ -142,6 +142,7 @@ function chooseDao(path) {
   state.dao.path = path;
   state.dao.talents = [null, null]; // 改修其他道途：天賦清空，重選免費
   state.dao.tier = Math.min(state.dao.tier, getDaoMaxTier(path));
+  refreshItemPowers(); // v1.5：戰力權重 α 依道途
   onEquipmentChanged(); // 戰鬥中的主角立即套用新加成與技能
   return { ok: true };
 }
