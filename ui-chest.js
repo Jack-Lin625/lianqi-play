@@ -311,9 +311,12 @@ function handleChestOpened(result) {
       toast(`${ri('star')} 保底觸發：${names}`, CONFIG.fx.toast.long);
     }
     renderAll();
-    // 手動一次開多件：先顯示彙整畫面，關閉後保留的法寶照原流程逐件比較
-    if (!result.auto && result.items.length > 1 && !isModalOpen()) showOpenSummary(result);
-    else showNextQueuedModal();
+    if (result.autoEquipped && result.autoEquipped.length > 0) {
+      playSound('equip');
+      toast(`已佩戴 ${result.autoEquipped.map(itemDisplayName).join('、')}`, CONFIG.fx.toast.long);
+    }
+    // 開完直接跳比較視窗（v1.8，PLAN.md 2.43：拿掉一次開多件的彙整畫面，結果文字在開爐結果區）
+    showNextQueuedModal();
   };
 
   if (result.auto) {
@@ -356,30 +359,7 @@ function playChestOpenEffect(maxRarity, auto) {
   }, delay);
 }
 
-// ---------- 開箱結果摘要 ----------
-
-/**
- * 一次開多件的彙整畫面：各品階件數、保留了哪幾件、分解得到多少靈石
- * （演出只有最高品階的那一件播放，見 handleChestOpened）
- */
-function showOpenSummary(result) {
-  const R = CONFIG.rarities;
-  const counts = R.map((r, i) =>
-    result.counts[i] > 0 ? `<div class="sum-count" style="color:${r.color}"><b>${result.counts[i]}</b><span>${r.name}</span></div>` : ''
-  ).join('');
-  const kept = (result.kept || [])
-    .map((it) => `<div class="sum-kept" style="color:${getRarity(it).color}">${ri(CONFIG.slots[it.slot].icon)}${itemDisplayName(it)}</div>`)
-    .join('');
-  const modal = openModal(
-    `<div class="modal-title">煉出 ${result.items.length} 件法寶</div>
-     <div class="sum-counts">${counts}</div>
-     <div class="sub-title">${ri('star')}保留 ${result.pendingCount} 件</div>
-     <div class="sum-kept-list">${kept || '<div class="queue-hint">沒有比身上更好的法寶</div>'}</div>
-     <div class="sum-salvage">分解 ${result.salvagedCount} 件，得 ${ri('gold')}<b>${fmtNum(result.salvageGold)}</b>${result.salvageMarrow ? `、${ri('marrow')}神髓 <b>${fmtNum(result.salvageMarrow)}</b>` : ''}</div>
-     <div class="modal-buttons"><button class="btn-primary btn-close">${result.pendingCount ? '逐件比較' : '確定'}</button></div>`
-  );
-  modal.querySelector('.btn-close').addEventListener('click', closeModal);
-}
+// ---------- 開箱結果 ----------
 
 function showOpenResult(result) {
   const box = $('#open-result');
@@ -391,6 +371,10 @@ function showOpenResult(result) {
   const lines = [];
   if (result.salvagedCount > 0) {
     lines.push(`分解 ${result.salvagedCount} 件，得 ${ri('gold')} <b>${fmtNum(result.salvageGold)}</b>${result.salvageMarrow ? `、${ri('marrow')}神髓 <b>${fmtNum(result.salvageMarrow)}</b>` : ''}`);
+  }
+  if (result.autoEquipped && result.autoEquipped.length > 0) {
+    const names = result.autoEquipped.map((it) => `<b style="color:${getRarity(it).color}">${itemDisplayName(it)}</b>`).join('、');
+    lines.push(`${ri('star')}直接佩戴 ${names}${result.autoEquipGold > 0 ? `，舊法寶熔煉 ${ri('gold')}+${fmtNum(result.autoEquipGold)}` : ''}`);
   }
   if (result.soul > 0) lines.push(`${ri('lantern')}器魂 <b>+${result.soul}</b>`);
   if (result.pendingCount > 0) {

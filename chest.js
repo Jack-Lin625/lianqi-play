@@ -289,6 +289,8 @@ function getUnreachableGoalRarities() {
  * 自動開爐：
  *   符合全部條件（matchesAutoTarget）的法寶，每部位保留最好的一件放入待決定佇列並停止自動開爐；
  *   其他一律分解，不會卡在待決定佇列
+ * 設定「煉出更強的法寶直接佩戴」（settings.autoEquip，v22）時，上面要放入待決定的法寶比身上強就直接穿上
+ * （畫面：開完直接跳比較視窗，沒有彙整畫面；結果文字在開爐結果區，PLAN.md 2.43）
  * @param {Item[]} items
  * @param {boolean} auto
  */
@@ -349,7 +351,20 @@ function processOpenedItems(items, auto = false) {
   state.gold += salvageGold;
   state.materials.iron += salvageIron;
   state.materials.marrow += salvageMarrow;
-  state.pendingItems.push(...pending);
+
+  // 設定「煉出更強的法寶直接佩戴」（v22，PLAN.md 2.43）：比身上強的直接穿上（舊的分解），不放入待決定佇列；
+  // 自動開爐不勾「戰力高於目前裝備」時，符合目標但沒有比較強的照舊詢問
+  const autoEquipped = [];
+  let autoEquipGold = 0;
+  if (state.settings.autoEquip) {
+    for (const it of pending) {
+      if (!isBetterItem(it)) continue;
+      autoEquipGold += equipItem(it);
+      autoEquipped.push(it);
+    }
+  }
+  const ask = pending.filter((it) => !autoEquipped.includes(it));
+  state.pendingItems.push(...ask);
 
   return {
     items,
@@ -358,8 +373,10 @@ function processOpenedItems(items, auto = false) {
     salvageIron, // 這次分解得到的玄鐵（神品）
     salvageMarrow, // 這次分解得到的神髓（神品，煉化開放後）
     salvagedCount,
-    pendingCount: pending.length,
-    kept: pending, // 保留下來（待決定）的法寶
+    pendingCount: ask.length,
+    kept: ask, // 保留下來（待決定）的法寶
+    autoEquipped, // 直接佩戴的法寶（settings.autoEquip）
+    autoEquipGold, // 直接佩戴時，換下的舊法寶分解得到的靈石
     stopTriggered,
   };
 }

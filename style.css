@@ -4657,46 +4657,21 @@ body.slowmo .float-num {
   accent-color: var(--cinnabar);
 }
 
-.sum-counts {
+.auto-equip-row {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  margin: 10px 0;
-}
-
-.sum-count {
-  display: flex;
-  flex-direction: column;
   align-items: center;
-  min-width: 48px;
-  font-weight: 700;
-}
-
-.sum-count b {
-  font-size: 20px;
-}
-
-.sum-count span {
+  justify-content: center;
+  gap: 6px;
+  margin-top: 8px;
   font-size: 12px;
+  opacity: 0.85;
 }
 
-.sum-kept-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  max-height: 30vh;
-  overflow-y: auto;
-  margin: 6px 0;
-}
-
-.sum-kept {
-  font-weight: 700;
-}
-
-.sum-salvage {
-  margin: 8px 0;
-  text-align: center;
+.auto-equip-check {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  accent-color: var(--cinnabar);
 }
 
 /* 主線 Boss 機制（ui-boss.js） */

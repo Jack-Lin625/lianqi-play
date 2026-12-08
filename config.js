@@ -8,7 +8,7 @@ const CONFIG = {
   // ---------- 存檔 ----------
   save: {
     key: 'chestIdleRPG_save', // localStorage 的 key
-    version: 21, // 1→2 道途；2→3 靈獸、每日任務、秘境購買；3→4 裝備外觀/套裝/強化/圖鑑、成就、簽到、商店、音量；4→5 福利、信箱、賽季戰令、累計儲值；5→6 開爐保底、靈獸蛋保底、Boss 戰意、秘境掃蕩紀錄；6→7 數值放大；7→8 功能開放表、開爐件數 13 檔；8→9 章節首殺獎勵（已通過的章節寄到信箱）；9→10 道途天賦（dao.talents）；10→11 每日任務池、每週任務、活躍度寶箱、月曆簽到；11→12 飛升（state.ascension）；12→13 爐階 21～30、神品、天劫里程碑（ascension.bestFinalTier 等）；13→14 第 2 次飛升送神品（已飛升 2 次以上寄到信箱補發）；14→15 靈獸覺醒（beasts.owned.*.awakened）；15→16 存檔保護（state.backup）；16→17 鎮妖塔每日塔俸（dungeons.tower.sweepDate）；17→18 神品煉化（refine、materials.marrow；已飛升 15 次以上直接開放、贈禮寄到信箱）；18→19 魂契（beasts.pact）；19→20 數值尺度縮小（屬性 ÷1,000,000、靈石 ÷1,000）與信箱公告；20→21 自動開爐停止目標（autoOpenSettings.slotGoals、stopAfter）、器魂（materials.soul、soulPity）
+    version: 22, // 1→2 道途；2→3 靈獸、每日任務、秘境購買；3→4 裝備外觀/套裝/強化/圖鑑、成就、簽到、商店、音量；4→5 福利、信箱、賽季戰令、累計儲值；5→6 開爐保底、靈獸蛋保底、Boss 戰意、秘境掃蕩紀錄；6→7 數值放大；7→8 功能開放表、開爐件數 13 檔；8→9 章節首殺獎勵（已通過的章節寄到信箱）；9→10 道途天賦（dao.talents）；10→11 每日任務池、每週任務、活躍度寶箱、月曆簽到；11→12 飛升（state.ascension）；12→13 爐階 21～30、神品、天劫里程碑（ascension.bestFinalTier 等）；13→14 第 2 次飛升送神品（已飛升 2 次以上寄到信箱補發）；14→15 靈獸覺醒（beasts.owned.*.awakened）；15→16 存檔保護（state.backup）；16→17 鎮妖塔每日塔俸（dungeons.tower.sweepDate）；17→18 神品煉化（refine、materials.marrow；已飛升 15 次以上直接開放、贈禮寄到信箱）；18→19 魂契（beasts.pact）；19→20 數值尺度縮小（屬性 ÷1,000,000、靈石 ÷1,000）與信箱公告；20→21 自動開爐停止目標（autoOpenSettings.slotGoals、stopAfter）、器魂（materials.soul、soulPity）；21→22 開爐煉出更強的法寶直接佩戴（settings.autoEquip）
     autoSaveIntervalMs: 10000, // 自動存檔間隔
     // v19 → v20 遷移寄出的公告信（v1.6，PLAN.md 2.36；信箱的公告沒有附件，玩家按「已讀」標記）
     scaleNotice: {
@@ -24,7 +24,7 @@ const CONFIG = {
   },
 
   // ---------- 版本（路線圖 C4）：sw.js 的 VERSION 要一樣；發布新版時兩個一起改，玩家才會看到「有新版本」 ----------
-  app: { version: '1.7.0' },
+  app: { version: '1.8.0' },
 
   // ---------- 存檔保護（路線圖 C1，PLAN.md 2.26；backup.js） ----------
   //   自動備份：最多 slots 份（最舊的先刪），每 intervalMinutes 分鐘在線一份、每天第一次上線一份；存在 localStorage 的 autoKey

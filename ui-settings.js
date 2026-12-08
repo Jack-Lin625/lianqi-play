@@ -20,6 +20,11 @@ function initSettingsUI() {
     saveGame();
     playSound('click');
   });
+  const ae = $input('#set-auto-equip');
+  ae.addEventListener('change', () => {
+    state.settings.autoEquip = ae.checked;
+    saveGame();
+  });
   const mus = $input('#set-music');
   mus.addEventListener('change', () => {
     state.settings.music = mus.checked;
@@ -133,6 +138,7 @@ function initSettingsUI() {
 function syncSettingsUI() {
   const st = state.settings;
   $input('#set-sound').checked = !!st.sound;
+  $input('#set-auto-equip').checked = !!st.autoEquip;
   $input('#set-music').checked = !!st.music;
   $input('#set-music-vol').value = String(Math.round((st.musicVolume ?? CONFIG.sound.defaultMusicVolume) * 100));
   $('#set-music-vol-val').textContent = $input('#set-music-vol').value;
@@ -166,6 +172,7 @@ function onDownloadSave() {
 
 /** 設定頁：上次匯出、自動備份清單、保留資料狀態（切到設定頁時呼叫） */
 function renderSaveSettings() {
+  $input('#set-auto-equip').checked = !!state.settings.autoEquip; // 比較視窗也能改（v22）
   const days = getDaysSinceExport();
   setHTML(
     $('#last-export-note'),

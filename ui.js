@@ -735,16 +735,23 @@ function showCompare(item) {
       <button class="btn-equip">佩戴</button>
     </div>
     ${remaining > 0 ? `<div class="queue-hint">還有 ${remaining} 件待決定</div>` : ''}
+    <label class="auto-equip-row"><input type="checkbox" class="auto-equip-check" ${state.settings.autoEquip ? 'checked' : ''} />之後開爐煉出更強的法寶直接佩戴，不再詢問</label>
   `);
   showTutorial('compare');
+  // 「不再詢問」（v22，PLAN.md 2.43）：按佩戴或熔煉時存成設定（設定分頁可以改回來），下一次開爐起生效
+  const saveAutoEquip = () => {
+    state.settings.autoEquip = /** @type {HTMLInputElement} */ (modal.querySelector('.auto-equip-check')).checked;
+  };
 
   modal.querySelector('.btn-equip').addEventListener('click', () => {
+    saveAutoEquip();
     const gold = equipItem(item);
     playSound('equip');
     toast(gold > 0 ? `已佩戴 ${itemDisplayName(item)}，舊法寶熔煉 ${ri('gold')}+${fmtNum(gold)}` : `已佩戴 ${itemDisplayName(item)}`);
     afterPendingDecision();
   });
   modal.querySelector('.btn-salvage').addEventListener('click', () => {
+    saveAutoEquip();
     const gold = salvageItem(item);
     playSound('salvage');
     toast(`熔煉 ${itemDisplayName(item)}，${ri('gold')}+${fmtNum(gold)}`);

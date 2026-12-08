@@ -93,7 +93,7 @@ function createDefaultState() {
       doubleUntil: 0, // 雙倍收益卡到期時間
       orders: [], // 模擬付款紀錄（最近 30 筆）
     },
-    settings: { sound: true, music: true, musicVolume: CONFIG.sound.defaultMusicVolume, sfxVolume: CONFIG.sound.defaultSfxVolume },
+    settings: { sound: true, music: true, musicVolume: CONFIG.sound.defaultMusicVolume, sfxVolume: CONFIG.sound.defaultSfxVolume, autoEquip: false },
     // ---- v5 ----
     welfare: { lastLoginDate: '', loginDays: 0, newbieClaimed: 0 }, // 每日福利、新手七日禮
     mail: [], // 信箱
@@ -529,6 +529,11 @@ const SAVE_MIGRATIONS = {
     if (!isPlainObject(data.materials)) data.materials = { iron: 0, marrow: 0 };
     if (typeof data.materials.soul !== 'number') data.materials.soul = 0;
     if (typeof data.soulPity !== 'number') data.soulPity = 0;
+  },
+  // v21 → v22（PLAN.md 2.43）：開爐煉出更強的法寶直接佩戴（settings.autoEquip，預設關閉：照舊詢問）
+  22: (data) => {
+    if (!isPlainObject(data.settings)) data.settings = {};
+    data.settings.autoEquip = false;
   },
 };
 
