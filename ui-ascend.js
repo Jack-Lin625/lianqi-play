@@ -2,7 +2,7 @@
 /* =========================================================
  * ui-ascend.js — 飛升頁（修士 → 飛升）、飛升確認視窗、演出、主畫面提示（路線圖 B1，PLAN.md 2.22）
  *   狀態、預覽（現在飛升可得／再推到第 Y 關可得）、下一輪天劫層數、飛升按鈕與冷卻倒數、
- *   本輪降低天劫、飛升天賦、天劫里程碑與神品自選（B2）、之後開放的內容（B3 實作前顯示「即將開放」）、飛升紀錄
+ *   本輪降低天劫、飛升天賦、靈石淬體（v1.9）、天劫里程碑與神品自選（B2）、之後開放的內容（B3 實作前顯示「即將開放」）、飛升紀錄
  * ========================================================= */
 
 /** 飛升頁上選的下一輪天劫層數（不存檔；超過上限時自動夾住） */
@@ -12,7 +12,7 @@ let ascendTierPick = 0;
 const ASCEND_KEEP_LIST = [
   '法寶（身上與待決定）、爐階與升爐格、強化等級、詞條洗練',
   '道途（路線、轉數、天賦）、靈獸（品階、星數、上陣、羈絆）',
-  '仙玉、玄鐵、精魄、靈獸蛋、信箱、外觀、儲值紀錄',
+  '仙玉、玄鐵、精魄、靈獸蛋、信箱、外觀、儲值紀錄、靈石淬體等級',
   '戰令、成就、圖鑑、每日／每週任務與活躍度、月曆簽到、秘境與鎮妖塔紀錄',
   '已開放的功能、開爐件數檔位（不會重新上鎖）；章節首殺與 Boss 首殺不會重複領',
 ];
@@ -33,6 +33,7 @@ function ascendUnlocksHTML() {
     { at: u.beastAwaken, name: '靈獸覺醒（5 星靈獸覺醒，換覺醒技）', ready: true },
     { at: u.chestTier30, name: '爐階 26～30', ready: true },
     { at: u.divineRefine, name: '神品煉化（分解神品得神髓，替部位煉化升星）', ready: true },
+    { at: u.temper, name: `靈石淬體（靈石升級，攻擊、氣血、護體每級 +${CONFIG.ascension.temper.perLevel * 100}%）`, ready: true },
     { at: u.soulPact, name: '魂契（精魄升級，攻擊、氣血每級 +1%）、精魄召喚麒麟', ready: true },
   ];
   return rows
@@ -90,6 +91,64 @@ function ascTalentCardHTML(t) {
     ${cost ? `<div class="talent-good">下一級：${getAscTalentText(t, lv + 1)}</div>` : ''}
     ${btn}
   </div>`;
+}
+
+/** 淬體加成文字（例如「攻擊、氣血、護體 +12%」） */
+function temperBonusText(level = getTemperLevel()) {
+  return `攻擊、氣血、護體 +${Math.round(CONFIG.ascension.temper.perLevel * level * 1000) / 10}%`;
+}
+
+/** 一鍵淬體的預估：手上的靈石可以升幾級、花多少 */
+function temperAllPreview() {
+  let gold = state.gold;
+  let lv = getTemperLevel();
+  let spent = 0;
+  for (let cost = getTemperCost(lv); gold >= cost; cost = getTemperCost(lv)) {
+    gold -= cost;
+    spent += cost;
+    lv++;
+  }
+  return { levels: lv - getTemperLevel(), spent, to: lv };
+}
+
+/** 飛升頁的靈石淬體卡片（v1.9，PLAN.md 2.39；開放前只顯示開放條件） */
+function temperCardHTML() {
+  const head = `<div class="sub-title">${ri('gold')}靈石淬體<small class="daily-reset">靈石 ${fmtNum(state.gold)}</small></div>`;
+  if (!isFeatureOpen('temper')) {
+    return `<div class="card temper-card">${head}<div class="queue-hint">${ri('lock')}${getCondText(getFeature('temper').cond)}後開放：用靈石淬體，每一級攻擊、氣血、護體 +${CONFIG.ascension.temper.perLevel * 100}%。</div></div>`;
+  }
+  const lv = getTemperLevel();
+  const cost = getTemperCost();
+  const enough = state.gold >= cost;
+  const pv = temperAllPreview();
+  return `<div class="card temper-card">${head}
+    <div class="temper-line">第 <b>${lv}</b> 級：${lv ? temperBonusText(lv) : '—'}</div>
+    <div class="talent-good">下一級：${temperBonusText(lv + 1)}</div>
+    <div class="queue-hint">沒有上限、飛升不重置。爐階、強化還沒到頂的話，靈石先拿去升爐、強化比較值得。</div>
+    <div class="pact-btns">
+      <button class="btn-primary temper-btn" data-temper="one" ${enough ? '' : 'disabled'}>淬體第 ${lv + 1} 級 ${ri('gold')}${fmtCost(cost)}</button>
+      <button class="btn-secondary temper-btn" data-temper="all" ${enough ? '' : 'disabled'}>一鍵淬體${pv.levels ? `（+${pv.levels} 級）` : ''}</button>
+    </div>
+  </div>`;
+}
+
+/** 淬體：一級直接升；一鍵淬體先確認（會把靈石用到不夠下一級） */
+async function onTemper(all) {
+  const before = getTemperLevel();
+  if (all) {
+    const pv = temperAllPreview();
+    if (!pv.levels) return toast(getTemperBlockReason() || '靈石不足');
+    const ok = await askConfirm(`一鍵淬體：第 ${before} → <b>${pv.to}</b> 級（${temperBonusText(pv.to)}）<br>花費靈石 <b>${fmtCost(pv.spent)}</b>，剩下 ${fmtNum(state.gold - pv.spent)}。`, { okText: '淬體' });
+    if (!ok) return;
+  }
+  const res = all ? upgradeTemperAll() : upgradeTemper();
+  if (!res.ok) return toast(res.error);
+  const lv = getTemperLevel();
+  playSound('upgrade');
+  toast(`${ri('gold')} 淬體 第 ${before} → ${lv} 級：${temperBonusText(lv)}`);
+  saveGame();
+  renderAll();
+  renderAscend(true);
 }
 
 /**
@@ -168,6 +227,7 @@ function renderAscend(force = false) {
       <div class="sub-title">${ri('taiji')}飛升天賦<small class="daily-reset">仙元 ${a.points}</small></div>
       <div class="talent-row">${c.talents.map(ascTalentCardHTML).join('')}</div>
     </div>
+    ${temperCardHTML()}
     <div class="card">
       <div class="sub-title">${ri('lightning')}天劫里程碑<small class="daily-reset">每一層只發一次</small></div>
       <ul class="asc-unlocks">${tierMilestonesHTML()}</ul>
@@ -202,6 +262,8 @@ function renderAscend(force = false) {
       renderAll();
       renderAscend(true);
       showNextQueuedModal(); // 待決定佇列：跳比較視窗
+    } else if (el.dataset.temper) {
+      onTemper(el.dataset.temper === 'all');
     } else if (el.dataset.lower !== undefined) {
       onLowerTier(Number(el.dataset.lower));
     } else if (el.id === 'btn-ascend') {

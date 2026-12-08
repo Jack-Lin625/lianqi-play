@@ -188,12 +188,12 @@ function calcStats(equipped, bonuses = getStatBonuses(equipped), enhance = state
 }
 
 /**
- * 目前生效的額外加成：道途、上陣靈獸、套裝、強化里程碑、飛升天賦（劍心、玄體）
+ * 目前生效的額外加成：道途、上陣靈獸、套裝、強化里程碑、飛升天賦（劍心、玄體）、圖鑑套組、靈石淬體（v1.9）
  * @param {Record<Slot, Item|null>} [equipped]
  * @param {number} [minSetRealm] 只計算這個境界以後的套裝（換裝比較用）
  */
 function getStatBonuses(equipped = state.equipped, minSetRealm = 0) {
-  return [getDaoBonus(), getBeastBonus(), getSetBonus(equipped, minSetRealm), getEnhanceMilestoneBonus(), getAscStatBonus(), getCodexSetBonus()];
+  return [getDaoBonus(), getBeastBonus(), getSetBonus(equipped, minSetRealm), getEnhanceMilestoneBonus(), getAscStatBonus(), getCodexSetBonus(), getTemperBonus()];
 }
 
 /**

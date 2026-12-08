@@ -132,6 +132,8 @@ function defaultAscension() {
     count: 0, points: 0, totalPoints: 0, talents: {}, bestStage: 0, tier: 0, minTierThisRun: 0, maxClearedTier: -1, lastAt: 0, history: [],
     // v13（B2）
     bestFinalTier: -1, tierRewards: [], divinePicks: 0, loweredThisRun: false,
+    // v23（PLAN.md 2.39）：靈石淬體等級
+    temper: 0,
   };
 }
 
@@ -534,6 +536,11 @@ const SAVE_MIGRATIONS = {
   22: (data) => {
     if (!isPlainObject(data.settings)) data.settings = {};
     data.settings.autoEquip = false;
+  },
+  // v22 → v23（PLAN.md 2.39）：靈石淬體（ascension.temper，從 0 級開始；已飛升 16 次以上的存檔照功能開放表直接開放、沒有贈禮）
+  23: (data) => {
+    if (!isPlainObject(data.ascension)) return; // 沒有飛升資料：fillDefaults 補上整份預設值
+    if (typeof data.ascension.temper !== 'number') data.ascension.temper = 0;
   },
 };
 

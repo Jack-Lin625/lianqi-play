@@ -94,6 +94,8 @@ const SCALE_FIELDS = [
   ['beasts.soulPact.costBase', 'essence'], // v1.1 V3：魂契
   ['beasts.soulPact.costStep', 'essence'],
   ['beasts.qilinSummon.cost', 'essence'], // v1.1 V3：召喚麒麟
+  ['ascension.temper.costBase', 'gold'], // v1.9：靈石淬體
+  ['ascension.temper.costStep', 'gold'],
   ['gear.enhance.goldBase', 'gold'],
   ['gear.enhance.ironCost.*', 'iron'],
   ['gear.reroll.ironCost.*', 'iron'],

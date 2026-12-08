@@ -375,6 +375,70 @@ function ascend(nextTier = 0) {
   return { ok: true, got, count: a.count, startStage: start, giftItems, codexActivated };
 }
 
+// ---------- 靈石淬體（v1.9，PLAN.md 2.39） ----------
+
+/** 目前的淬體等級 */
+function getTemperLevel() {
+  return state.ascension.temper || 0;
+}
+
+/** 升到下一級（第 level + 1 級）需要的靈石：costBase + costStep × level */
+function getTemperCost(level = getTemperLevel()) {
+  const c = CONFIG.ascension.temper;
+  return c.costBase + c.costStep * level;
+}
+
+/** 淬體加成（給 getStatBonuses）：攻擊／氣血／護體各 perLevel × 等級，獨立相乘的一層 */
+function getTemperBonus(level = getTemperLevel()) {
+  /** @type {StatMap} */
+  const out = {};
+  if (!level) return out;
+  const v = CONFIG.ascension.temper.perLevel * level;
+  out.atkPct = v;
+  out.hpPct = v;
+  out.defPct = v;
+  return out;
+}
+
+/** 不能淬體的原因（可以升時回傳 null） */
+function getTemperBlockReason() {
+  if (!isFeatureOpen('temper')) return getFeatureLockText('temper');
+  if (state.gold < getTemperCost()) return `靈石不足（需要 ${fmtCost(getTemperCost())}）`;
+  return null;
+}
+
+/**
+ * 淬體升一級
+ * @returns {{ok: boolean, error?: string}}
+ */
+function upgradeTemper() {
+  const reason = getTemperBlockReason();
+  if (reason) return { ok: false, error: reason };
+  state.gold -= getTemperCost();
+  state.ascension.temper = getTemperLevel() + 1;
+  onEquipmentChanged();
+  return { ok: true };
+}
+
+/**
+ * 一鍵淬體：靈石用到不夠下一級為止
+ * @returns {{ok: boolean, error?: string, levels: number, spent: number}}
+ */
+function upgradeTemperAll() {
+  const reason = getTemperBlockReason();
+  if (reason) return { ok: false, error: reason, levels: 0, spent: 0 };
+  let levels = 0;
+  let spent = 0;
+  for (let cost = getTemperCost(); state.gold >= cost; cost = getTemperCost()) {
+    state.gold -= cost;
+    spent += cost;
+    state.ascension.temper = getTemperLevel() + 1;
+    levels++;
+  }
+  onEquipmentChanged();
+  return { ok: true, levels, spent };
+}
+
 /** 飛升頁的提示點：可以飛升、或仙元夠升級某個天賦 */
 function hasAscendNotice() {
   if (!isFeatureOpen('ascension')) return false;

@@ -8,7 +8,7 @@ const CONFIG = {
   // ---------- 存檔 ----------
   save: {
     key: 'chestIdleRPG_save', // localStorage 的 key
-    version: 22, // 1→2 道途；2→3 靈獸、每日任務、秘境購買；3→4 裝備外觀/套裝/強化/圖鑑、成就、簽到、商店、音量；4→5 福利、信箱、賽季戰令、累計儲值；5→6 開爐保底、靈獸蛋保底、Boss 戰意、秘境掃蕩紀錄；6→7 數值放大；7→8 功能開放表、開爐件數 13 檔；8→9 章節首殺獎勵（已通過的章節寄到信箱）；9→10 道途天賦（dao.talents）；10→11 每日任務池、每週任務、活躍度寶箱、月曆簽到；11→12 飛升（state.ascension）；12→13 爐階 21～30、神品、天劫里程碑（ascension.bestFinalTier 等）；13→14 第 2 次飛升送神品（已飛升 2 次以上寄到信箱補發）；14→15 靈獸覺醒（beasts.owned.*.awakened）；15→16 存檔保護（state.backup）；16→17 鎮妖塔每日塔俸（dungeons.tower.sweepDate）；17→18 神品煉化（refine、materials.marrow；已飛升 15 次以上直接開放、贈禮寄到信箱）；18→19 魂契（beasts.pact）；19→20 數值尺度縮小（屬性 ÷1,000,000、靈石 ÷1,000）與信箱公告；20→21 自動開爐停止目標（autoOpenSettings.slotGoals、stopAfter）、器魂（materials.soul、soulPity）；21→22 開爐煉出更強的法寶直接佩戴（settings.autoEquip）
+    version: 23, // 1→2 道途；2→3 靈獸、每日任務、秘境購買；3→4 裝備外觀/套裝/強化/圖鑑、成就、簽到、商店、音量；4→5 福利、信箱、賽季戰令、累計儲值；5→6 開爐保底、靈獸蛋保底、Boss 戰意、秘境掃蕩紀錄；6→7 數值放大；7→8 功能開放表、開爐件數 13 檔；8→9 章節首殺獎勵（已通過的章節寄到信箱）；9→10 道途天賦（dao.talents）；10→11 每日任務池、每週任務、活躍度寶箱、月曆簽到；11→12 飛升（state.ascension）；12→13 爐階 21～30、神品、天劫里程碑（ascension.bestFinalTier 等）；13→14 第 2 次飛升送神品（已飛升 2 次以上寄到信箱補發）；14→15 靈獸覺醒（beasts.owned.*.awakened）；15→16 存檔保護（state.backup）；16→17 鎮妖塔每日塔俸（dungeons.tower.sweepDate）；17→18 神品煉化（refine、materials.marrow；已飛升 15 次以上直接開放、贈禮寄到信箱）；18→19 魂契（beasts.pact）；19→20 數值尺度縮小（屬性 ÷1,000,000、靈石 ÷1,000）與信箱公告；20→21 自動開爐停止目標（autoOpenSettings.slotGoals、stopAfter）、器魂（materials.soul、soulPity）；21→22 開爐煉出更強的法寶直接佩戴（settings.autoEquip）；22→23 靈石淬體（ascension.temper）
     autoSaveIntervalMs: 10000, // 自動存檔間隔
     // v19 → v20 遷移寄出的公告信（v1.6，PLAN.md 2.36；信箱的公告沒有附件，玩家按「已讀」標記）
     scaleNotice: {
@@ -24,7 +24,7 @@ const CONFIG = {
   },
 
   // ---------- 版本（路線圖 C4）：sw.js 的 VERSION 要一樣；發布新版時兩個一起改，玩家才會看到「有新版本」 ----------
-  app: { version: '1.8.0' },
+  app: { version: '1.9.0' },
 
   // ---------- 存檔保護（路線圖 C1，PLAN.md 2.26；backup.js） ----------
   //   自動備份：最多 slots 份（最舊的先刪），每 intervalMinutes 分鐘在線一份、每天第一次上線一份；存在 localStorage 的 autoKey
@@ -319,6 +319,9 @@ const CONFIG = {
     { id: 'divineRefine', name: '神品煉化', kind: 'feature', cond: { ascensions: 15 }, page: 'enhance', gift: { marrow: 240 },
       hint: '分解神品會得到神髓；在強化分頁用神髓替穿著神品的部位煉化升星，每星神品主屬性 +3%（每部位 10 星，換神品星數保留）。附贈的神髓夠六個部位各升 1 星。' },
     // v1.1 V3（PLAN.md 2.30）：魂契與召喚麒麟。不送贈禮（手上存的精魄就是贈禮）；已飛升 18 次以上的舊存檔，載入後照常播放演出
+    // v1.9（PLAN.md 2.39）：靈石淬體。不送贈禮；已飛升 16 次以上的舊存檔，載入後照常播放演出
+    { id: 'temper', name: '靈石淬體', kind: 'feature', cond: { ascensions: 16 }, page: 'ascend',
+      hint: '在飛升頁用靈石淬體：每一級主角攻擊、氣血、護體 +0.5%（沒有上限、飛升不重置）。爐階、強化都到頂之後，多的靈石就有地方用了。' },
     { id: 'soulPact', name: '魂契', kind: 'feature', cond: { ascensions: 18 }, page: 'beast',
       hint: '在靈獸分頁用精魄締結魂契：每一級主角攻擊、氣血 +1%（不必上陣、沒有上限、飛升不重置）。還沒有麒麟的道友，也可以用精魄召喚一隻仙品麒麟（限一次）。' },
   ],
@@ -1127,6 +1130,11 @@ const CONFIG = {
     // v1.1 V3：魂契等級
     { id: 'pact10', name: '魂契初成', desc: '魂契達到第 10 級', type: 'pactLevel', target: 10, reward: { stones: 200 } },
     { id: 'pact20', name: '萬靈同契', desc: '魂契達到第 20 級', type: 'pactLevel', target: 20, reward: { stones: 300, cosmetic: 'wanling' } },
+    // v1.9（2026-12-09 使用者確認，PLAN.md 2.39）：靈石淬體等級
+    { id: 'temper25', name: '淬體初成', desc: '靈石淬體達到第 25 級', type: 'temperLevel', target: 25, reward: { stones: 200 } },
+    { id: 'temper50', name: '百煉之軀', desc: '靈石淬體達到第 50 級', type: 'temperLevel', target: 50, reward: { stones: 250 } },
+    { id: 'temper75', name: '淬骨凝真', desc: '靈石淬體達到第 75 級', type: 'temperLevel', target: 75, reward: { stones: 300 } },
+    { id: 'temper100', name: '萬劫淬身', desc: '靈石淬體達到第 100 級', type: 'temperLevel', target: 100, reward: { stones: 400 } },
     { id: 'dao', name: '擇道而行', desc: '選擇一條道途', type: 'daoChosen', target: 1, reward: { stones: 5 } },
     { id: 'dao2', name: '二轉大成', desc: '道途突破二轉', type: 'daoTier', target: 2, reward: { stones: 20 } },
     { id: 'boss50', name: '斬妖除魔', desc: '累計擊敗 50 隻妖王', type: 'stat:bossKills', target: 50, reward: { stones: 10 } },
@@ -1400,8 +1408,12 @@ const CONFIG = {
     startMax: 81,
     // 聚寶的玄鐵加成套用在哪些獎勵來源（grantRewards 的 source；儲值、仙玉商店、信件等不加）
     ironIncomeSources: ['towerSweep', 'daily', 'weekly', 'activity', 'autoClaim', 'achievement', 'codex', 'signin', 'pass', 'chapter', 'market', 'login', 'newbie'],
-    // 第幾次飛升後開放（飛升頁「之後開放」的清單；實際條件在功能開放表 chestBeyond、beastAwaken、chestBeyond30、divineRefine、soulPact）
-    unlocks: { talents: 1, chestTier25: 2, beastAwaken: 3, chestTier30: 5, divineRefine: 15, soulPact: 18 },
+    // 第幾次飛升後開放（飛升頁「之後開放」的清單；實際條件在功能開放表 chestBeyond、beastAwaken、chestBeyond30、divineRefine、temper、soulPact）
+    unlocks: { talents: 1, chestTier25: 2, beastAwaken: 3, chestTier30: 5, divineRefine: 15, temper: 16, soulPact: 18 },
+    // 靈石淬體（v1.9，2026-12-09 使用者確認，PLAN.md 2.39 第 7～9 段）：功能開放表 temper（第 16 次飛升）後在飛升頁開放。
+    //   一個等級（state.ascension.temper），沒有上限、飛升不重置；每一級主角攻擊／氣血／護體 perLevel（獨立相乘的一層加成，計入戰力）。
+    //   升到第 L 級的靈石（基準單位）= costBase + costStep × (L − 1)
+    temper: { perLevel: 0.005, costBase: 50000000, costStep: 14000000 },
     previewSteps: [91, 95, 99, 100], // 飛升頁「再推到第 Y 關可得 Z」的目標關卡
     // 天劫里程碑（B2，使用者已確認 2026-11-18）：第一次在天劫 tier 層以上打倒最終 Boss 時發放一次（跳層時一起發）
     //   divinePick：神品法寶「6 個部位自選一件」（飛升頁選部位）
@@ -1415,6 +1427,9 @@ const CONFIG = {
       { tier: 18, reward: { stones: 600, cosmetic: 'zixiao' } },
       { tier: 21, reward: { stones: 700 } },
       { tier: 24, reward: { stones: 800, cosmetic: 'taixu' } },
+      // v1.9（2026-12-09 使用者確認，PLAN.md 2.39）：淬體讓第 89 天最高天劫到 24～26 重，加到 30 重（每 3 重 +100 仙玉）
+      { tier: 27, reward: { stones: 900 } },
+      { tier: 30, reward: { stones: 1000 } },
     ],
     // 第 at 次飛升（開放爐階 21～25）時送的神品（部位隨機；PR #2 審閱後使用者決定 2026-11-18）。v13 以前已飛升 at 次以上的存檔，遷移時寄到信箱補發
     divineGift: { at: 2, reward: { items: [{ rarity: 6 }] } },
