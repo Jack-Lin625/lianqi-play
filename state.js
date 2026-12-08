@@ -10,6 +10,7 @@
  *   state.multiplier          → 一次開爐的件數（×1 / ×2 / ×5 / ×10）
  *   state.materials.iron      → 玄鐵（強化材料）
  *   state.materials.marrow    → 神髓（神品煉化材料，v18）
+ *   state.materials.soul      → 器魂（煉器爐升階材料，v21）
  *   state.beasts.essence      → 靈獸精魄（升星材料）
  *   state.stage.chapter/level → 境界 / 層數（第 1 章 = 練氣期）
  *   state.dao                 → 道途（劍修 sword、法修 spell、體修 body）
@@ -47,7 +48,7 @@ function createDefaultState() {
     chestLevel: CONFIG.chest.minLevel,
     chestProgress: 0, // 這一階已強化的格數（分段強化）
     multiplier: 1,
-    autoOpenSettings: { ...CONFIG.autoOpen.defaults },
+    autoOpenSettings: { ...CONFIG.autoOpen.defaults, slotGoals: makeDefaultSlotGoals() },
     equipped,
     pendingItems: [], // 等待玩家在比較視窗中決定的裝備（關閉頁面也不會遺失）
     // fury：Boss 戰意（boss = 總關卡數）；chapterRewards：已發放章節首殺獎勵的章節（首殺旗標，避免重複領取）
@@ -73,7 +74,7 @@ function createDefaultState() {
     daily: { date: todayString(), tasks: null, progress: {}, claimed: [], chests: [] },
     // ---- v4 ----
     enhance: defaultEnhance(), // 部位強化等級（換裝不會遺失）
-    materials: { iron: 0, marrow: 0 }, // 玄鐵：強化 +6 以上的材料（每級需要的數量見 CONFIG.gear.enhance.ironCost）；神髓：神品煉化的材料（v18）
+    materials: { iron: 0, marrow: 0, soul: 0 }, // 玄鐵：強化 +6 以上的材料（每級需要的數量見 CONFIG.gear.enhance.ironCost）；神髓：神品煉化的材料（v18）
     refine: defaultEnhance(), // 神品煉化星數（v18，屬於部位，換神品保留；CONFIG.gear.refine）
     codex: { seen: {}, claimed: [] }, // 圖鑑：seen = { 外觀 id: 最高品階 }，claimed = 已領的收集獎勵
     stats: { opened: 0, kills: 0, hatched: 0, awakened: 0, mythics: 0, bossKills: 0, enhanceTries: 0, dungeonRuns: 0, loginDays: 0, lastLoginDate: '' },
@@ -98,7 +99,8 @@ function createDefaultState() {
     mail: [], // 信箱
     mailSeq: 0,
     // ---- v6 ----
-    pity: { 3: 0, 4: 0, 5: 0, 6: 0 }, // 開爐保底：連續幾件沒開出該品階以上（key = 品質序號）
+    pity: { 3: 0, 4: 0, 5: 0, 6: 0 },
+    soulPity: 0, // 器魂保底：連續幾件沒掉器魂（v21，PLAN.md 2.42） // 開爐保底：連續幾件沒開出該品階以上（key = 品質序號）
     // ---- v8 ----
     // 功能開放：open = { 功能 id: 開放時的累計在線分鐘 }、tiersSeen = 已提示過的開爐件數、playSeconds = 累計在線秒數
     features: { open: {}, tiersSeen: [], playSeconds: 0 },
@@ -517,7 +519,28 @@ const SAVE_MIGRATIONS = {
     const n = CONFIG.save.scaleNotice;
     data.mail.push({ id: data.mailSeq, title: n.title, desc: n.desc, reward: null, notice: true, read: false, time: Date.now() });
   },
+  // v20 → v21（PLAN.md 2.41、2.42）：自動開爐停止目標（部位目標全部沒設、件數上限用預設值；原本的設定不變）＋器魂
+  21: (data) => {
+    if (!isPlainObject(data.autoOpenSettings)) data.autoOpenSettings = { ...CONFIG.autoOpen.defaults };
+    const a = data.autoOpenSettings;
+    a.slotGoals = makeDefaultSlotGoals();
+    if (typeof a.stopAfter !== 'number') a.stopAfter = CONFIG.autoOpen.defaults.stopAfter;
+    // 器魂（PLAN.md 2.42）：從 0 開始；爐階不變（已經升過的階不補扣、也不補發）
+    if (!isPlainObject(data.materials)) data.materials = { iron: 0, marrow: 0 };
+    if (typeof data.materials.soul !== 'number') data.materials.soul = 0;
+    if (typeof data.soulPity !== 'number') data.soulPity = 0;
+  },
 };
+
+/**
+ * 自動開爐的部位目標預設值（v21，PLAN.md 2.41）：每個部位都沒設（rarity -1、affix ''）
+ * @returns {Record<Slot, {rarity: number, affix: string}>}
+ */
+function makeDefaultSlotGoals() {
+  const goals = /** @type {Record<Slot, {rarity: number, affix: string}>} */ ({});
+  for (const slot of CONFIG.slotOrder) goals[slot] = { rarity: -1, affix: '' };
+  return goals;
+}
 
 /** 依版本號逐版升級舊存檔 */
 function migrateSave(data) {

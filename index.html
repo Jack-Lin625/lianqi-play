@@ -153,15 +153,15 @@
 
         <div class="card">
           <div class="sub-title"><span data-icon="scroll"></span>自動開爐設定</div>
-          <div class="setting-row">
+          <div class="setting-row global-goal">
             <label for="set-target">目標品階</label>
             <select id="set-target"></select>
           </div>
-          <div class="setting-row">
+          <div class="setting-row global-goal">
             <label for="set-affix1">詞條條件 1</label>
             <select id="set-affix1"></select>
           </div>
-          <div class="setting-row">
+          <div class="setting-row global-goal">
             <label for="set-affix2">詞條條件 2</label>
             <select id="set-affix2"></select>
           </div>
@@ -180,6 +180,12 @@
               <option value="2">×2</option>
             </select>
           </div>
+          <div class="setting-row">
+            <label for="set-stop-after">件數上限</label>
+            <select id="set-stop-after"></select>
+          </div>
+          <div class="goal-head">部位目標<span class="goal-head-note">設了任何一個部位，就改成只看部位目標</span></div>
+          <div id="slot-goals"></div>
           <div class="auto-rule" id="auto-rule"></div>
           <div class="battle-note">設定會自動儲存；在修煉頁按「自動」開始</div>
         </div>

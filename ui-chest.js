@@ -40,7 +40,11 @@ function renderChest() {
 
   // 自動按鈕
   autoBtn.classList.toggle('running', autoRun.active);
+  // 部位目標全部達成時按鈕仍可以按（按下跳提示，onToggleAuto），字改成「達成」
+  const goalsMet = !autoRun.active && areAllSlotGoalsMet();
   autoBtn.disabled = !autoRun.active && (effective <= 0 || pending);
+  autoBtn.textContent = goalsMet ? '達成' : '自動';
+  renderAutoRule(); // 換裝後部位目標的 ★ 要跟著更新
 }
 
 /** 件數選單：列出全部檔位；未解鎖的顯示鎖頭與解鎖條件（含月卡提早解鎖） */
@@ -135,6 +139,7 @@ function renderUpgradeCost() {
     btn.disabled = !canFillChestSegment();
   } else {
     html += `<div class="seg-info">強化條已滿，可以升階！</div>`;
+    if (cost.soul > 0) html += `<span class="cost-item ${state.materials.soul < cost.soul ? 'lack' : ''}">${ri('lantern')}器魂 ${fmtNum(state.materials.soul)} / ${fmtCost(cost.soul)}</span>`;
     if (cost.stones > 0) {
       html += `<span class="cost-item ${state.upgradeStones < cost.stones ? 'lack' : ''}">${ri('stones')} ${fmtNum(state.upgradeStones)} / ${fmtCost(cost.stones)}</span>`;
     }
@@ -175,6 +180,32 @@ function initAutoSettingsUI() {
   bind('#set-affix2', 'affix2', String);
   bind('#set-batch', 'batch', Number);
   bind('#set-speed', 'speed', Number);
+
+  // 件數上限、部位目標（v21，PLAN.md 2.41）
+  $('#set-stop-after').innerHTML = CONFIG.autoOpen.stopAfterOptions.map((n) => `<option value="${n}">${n > 0 ? `${n} 件` : '不限'}</option>`).join('');
+  bind('#set-stop-after', 'stopAfter', Number);
+  const rarityOptions = '<option value="-1">不設定</option>' + R.slice(1).map((r, i) => `<option value="${i + 1}">${i + 1 === R.length - 1 ? r.name : r.name + '以上'}</option>`).join('');
+  const goalAffixOptions = '<option value="">詞條不限</option>' + Object.keys(CONFIG.subStats).map((k) => `<option value="${k}">${statName(k)}</option>`).join('');
+  $('#slot-goals').innerHTML = CONFIG.slotOrder
+    .map(
+      (slot) => `<div class="setting-row goal-row"><label id="goal-label-${slot}" for="goal-rarity-${slot}">${CONFIG.slots[slot].name}</label>
+        <select id="goal-rarity-${slot}" aria-label="${CONFIG.slots[slot].name}目標品階">${rarityOptions}</select>
+        <select id="goal-affix-${slot}" aria-label="${CONFIG.slots[slot].name}目標詞條">${goalAffixOptions}</select></div>`
+    )
+    .join('');
+  for (const slot of CONFIG.slotOrder) {
+    for (const [field, parse] of /** @type {const} */ ([['rarity', Number], ['affix', String]])) {
+      const el = $select(`#goal-${field}-${slot}`);
+      el.addEventListener('change', () => {
+        const g = state.autoOpenSettings.slotGoals[slot];
+        if (field === 'rarity') g.rarity = Number(el.value);
+        else g.affix = String(el.value);
+        saveGame();
+        renderAutoRule();
+        renderChest();
+      });
+    }
+  }
   const better = /** @type {HTMLInputElement} */ ($('#set-better'));
   better.addEventListener('change', () => {
     state.autoOpenSettings.requireBetter = better.checked;
@@ -208,6 +239,11 @@ function syncAutoSettingsUI() {
   $select('#set-affix2').value = s.affix2;
   /** @type {HTMLInputElement} */ ($('#set-better')).checked = s.requireBetter;
   $select('#set-speed').value = String(s.speed);
+  $select('#set-stop-after').value = String(s.stopAfter);
+  for (const slot of CONFIG.slotOrder) {
+    $select(`#goal-rarity-${slot}`).value = String(s.slotGoals[slot].rarity);
+    $select(`#goal-affix-${slot}`).value = s.slotGoals[slot].affix;
+  }
   refreshAutoBatchOptions();
   renderAutoRule();
 }
@@ -216,11 +252,36 @@ function syncAutoSettingsUI() {
 function renderAutoRule() {
   const s = state.autoOpenSettings;
   const R = CONFIG.rarities;
+  if (!document.getElementById('goal-label-weapon')) return; // 設定欄位還沒建立（initAutoSettingsUI 之前）
+  const goalMode = hasSlotGoals();
+  document.querySelectorAll('.setting-row.global-goal').forEach((el) => el.classList.toggle('muted', goalMode));
+  for (const slot of CONFIG.slotOrder) {
+    const label = $(`#goal-label-${slot}`);
+    const met = isSlotGoalMet(slot);
+    label.classList.toggle('met', met);
+    label.textContent = CONFIG.slots[slot].name + (met ? ' ★' : '');
+  }
+  const limitText = s.stopAfter > 0 ? `這次開滿 ${s.stopAfter} 件也會停止。` : '';
+  if (goalMode) {
+    const goals = CONFIG.slotOrder
+      .filter((slot) => getSlotGoal(slot) && !isSlotGoalMet(slot))
+      .map((slot) => {
+        const g = /** @type {{rarity: number, affix: string}} */ (getSlotGoal(slot));
+        return `${CONFIG.slots[slot].name}<b style="color:${R[g.rarity].color}">${R[g.rarity].name}</b>${g.affix ? `帶「${statName(g.affix)}」` : ''}`;
+      });
+    let html = goals.length
+      ? `${ri('scroll')}規則：煉出符合部位目標（${goals.join('、')}）${s.requireBetter ? '、而且戰力高於目前裝備' : ''}的法寶時停止並跳出比較視窗；已達標（★）和沒設目標的部位<b>一律自動分解</b>。${limitText}`
+      : `${ri('star')} 部位目標已全部達成，自動開爐不會開始；要繼續開請調整目標。`;
+    const miss = getUnreachableGoalRarities();
+    if (miss.length) html += `<div class="auto-warn">${ri('lock')}目前爐階開不出${miss.map((r) => R[r].name).join('、')}：會開到${s.stopAfter > 0 ? '件數上限' : '爐火符用完'}才停。</div>`;
+    setHTML($('#auto-rule'), html);
+    return;
+  }
   const conds = [`<b style="color:${R[s.targetRarity].color}">${R[s.targetRarity].name}</b>以上`];
   if (s.affix1) conds.push(`帶有「${statName(s.affix1)}」`);
   if (s.affix2) conds.push(`帶有「${statName(s.affix2)}」`);
   if (s.requireBetter) conds.push('戰力高於目前裝備');
-  let html = `${ri('scroll')}規則：煉出符合「${conds.join('、')}」的法寶時停止並跳出比較視窗；<b>其他法寶一律自動分解</b>成靈石。`;
+  let html = `${ri('scroll')}規則：煉出符合「${conds.join('、')}」的法寶時停止並跳出比較視窗；<b>其他法寶一律自動分解</b>成靈石。${limitText}`;
   if (s.targetRarity >= 3) html += `<div class="auto-warn">${ri('lock')}目標品階較高：比身上強但品階較低的法寶也會被分解。</div>`;
   setHTML($('#auto-rule'), html);
 }
@@ -331,6 +392,7 @@ function showOpenResult(result) {
   if (result.salvagedCount > 0) {
     lines.push(`分解 ${result.salvagedCount} 件，得 ${ri('gold')} <b>${fmtNum(result.salvageGold)}</b>${result.salvageMarrow ? `、${ri('marrow')}神髓 <b>${fmtNum(result.salvageMarrow)}</b>` : ''}`);
   }
+  if (result.soul > 0) lines.push(`${ri('lantern')}器魂 <b>+${result.soul}</b>`);
   if (result.pendingCount > 0) {
     lines.push(`有 <b>${result.pendingCount}</b> 件${result.stopTriggered ? '符合目標的' : '更好的'}法寶！`);
   }

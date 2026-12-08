@@ -4618,6 +4618,39 @@ body.slowmo .float-num {
   color: var(--cinnabar);
 }
 
+/* 自動開爐的部位目標（v21，PLAN.md 2.41） */
+.setting-row.global-goal.muted {
+  opacity: 0.45;
+}
+
+.goal-head {
+  margin-top: 10px;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.goal-head-note {
+  display: block;
+  font-size: 11px;
+  font-weight: normal;
+  color: var(--ink-soft);
+}
+
+.goal-row label {
+  flex: 0 0 auto;
+  min-width: 44px;
+}
+
+.goal-row label.met {
+  color: var(--jade, #2e7d5b);
+}
+
+.goal-row select {
+  min-width: 0;
+  flex: 1 1 0;
+  max-width: none;
+}
+
 #set-better {
   width: 22px;
   height: 22px;

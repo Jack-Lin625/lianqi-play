@@ -155,9 +155,59 @@ function openChest(auto = false) {
 
   const result = processOpenedItems(items, auto);
   result.pityHits = pityHits;
+  result.soul = rollSouls(count);
   result.multiplier = count;
   result.auto = auto;
   return result;
+}
+
+// ---------- 器魂（v21，PLAN.md 2.42） ----------
+
+/** 器魂的大階層（掉落率、保底查表用）：目前爐階 ÷ 5，無條件捨去 */
+function getSoulBand(level = state.chestLevel) {
+  return Math.min(Math.floor(level / 5), CONFIG.chest.soul.rateByBand.length - 1);
+}
+
+/** 每件掉落器魂的機率（%） */
+function getSoulRate(level = state.chestLevel) {
+  return CONFIG.chest.soul.rateByBand[getSoulBand(level)];
+}
+
+/** 器魂保底件數 */
+function getSoulPityCount(level = state.chestLevel) {
+  return CONFIG.chest.soul.pityByBand[getSoulBand(level)];
+}
+
+/** 升到某一階要的器魂（只在升階時扣；沒列出的階數 0） */
+function getSoulNeed(to) {
+  return CONFIG.chest.soul.need[to] || 0;
+}
+
+/** 還用得到器魂嗎（爐階還沒到最高的 30 階） */
+function isSoulUseful() {
+  return state.chestLevel < getChestAbsoluteMaxLevel();
+}
+
+/**
+ * 開爐時每件擲一次器魂：機率掉落，連續 getSoulPityCount() 件沒掉時這件必掉（保底，掉了歸零）
+ * 爐階已經 30 階時不掉
+ * @param {number} count 開了幾件
+ * @returns {number} 掉了幾個
+ */
+function rollSouls(count) {
+  if (!isSoulUseful()) return 0;
+  const rate = getSoulRate() / 100;
+  const pity = getSoulPityCount();
+  let got = 0;
+  for (let i = 0; i < count; i++) {
+    state.soulPity++;
+    if (state.soulPity >= pity || Math.random() < rate) {
+      got++;
+      state.soulPity = 0;
+    }
+  }
+  state.materials.soul += got;
+  return got;
 }
 
 /**
@@ -167,11 +217,67 @@ function openChest(auto = false) {
  */
 function matchesAutoTarget(it) {
   const s = state.autoOpenSettings;
-  if (getRarityIndex(it) < s.targetRarity) return false;
   const has = (type) => !type || it.subStats.some((x) => x.type === type);
+  // 部位目標模式（v21，PLAN.md 2.41）：有設任何部位目標時只看部位目標；沒設目標的部位、已經達標的部位都不停
+  if (hasSlotGoals()) {
+    const goal = getSlotGoal(it.slot);
+    if (!goal || isSlotGoalMet(it.slot)) return false;
+    if (getRarityIndex(it) < goal.rarity || !has(goal.affix)) return false;
+    return !s.requireBetter || isBetterItem(it);
+  }
+  if (getRarityIndex(it) < s.targetRarity) return false;
   if (!has(s.affix1) || !has(s.affix2)) return false;
   if (s.requireBetter && !isBetterItem(it)) return false;
   return true;
+}
+
+// ---------- 自動開爐的部位目標（v21，PLAN.md 2.41） ----------
+
+/**
+ * 這個部位的目標；沒設時回傳 null
+ * @param {Slot} slot
+ */
+function getSlotGoal(slot) {
+  const goals = state.autoOpenSettings.slotGoals;
+  const g = goals && goals[slot];
+  return g && g.rarity >= 0 ? g : null;
+}
+
+/** 有沒有設任何部位目標 */
+function hasSlotGoals() {
+  return CONFIG.slotOrder.some((slot) => getSlotGoal(slot) !== null);
+}
+
+/**
+ * 身上這個部位的法寶已經符合目標（品階與詞條）
+ * @param {Slot} slot
+ */
+function isSlotGoalMet(slot) {
+  const goal = getSlotGoal(slot);
+  const it = state.equipped[slot];
+  if (!goal || !it) return false;
+  return getRarityIndex(it) >= goal.rarity && (!goal.affix || it.subStats.some((x) => x.type === goal.affix));
+}
+
+/** 設了目標的部位都已經達標（至少設一個）：自動開爐不能開始 */
+function areAllSlotGoalsMet() {
+  const set = CONFIG.slotOrder.filter((slot) => getSlotGoal(slot) !== null);
+  return set.length > 0 && set.every(isSlotGoalMet);
+}
+
+/**
+ * 還沒達標、但目前爐階開不出來的目標品階（升爐後才開得出）
+ * @returns {number[]} 品階序號（由低到高、不重複）
+ */
+function getUnreachableGoalRarities() {
+  const rates = getChestRates(state.chestLevel);
+  const out = new Set();
+  for (const slot of CONFIG.slotOrder) {
+    const goal = getSlotGoal(slot);
+    if (!goal || isSlotGoalMet(slot)) continue;
+    if (rates.slice(goal.rarity).every((r) => r <= 0)) out.add(goal.rarity);
+  }
+  return [...out].sort((a, b) => a - b);
 }
 
 /**
@@ -316,7 +422,7 @@ function getChestAbsoluteMaxLevel() {
 /**
  * 從目前等級升到下一級的費用
  * 21 階以上：靈石改用 upgradeCostGrowthBeyond 成長，每格另外要玄鐵（ironPerSegment）
- * @returns {null | {gold: number, stones: number, ironPerSegment: number}} 已達目前上限時回傳 null
+ * @returns {null | {gold: number, stones: number, soul: number, ironPerSegment: number}} 已達目前上限時回傳 null（stones：仙玉，v21 起沒有用到，保留給之後的設計）
  */
 function getChestUpgradeCost(level = state.chestLevel) {
   const c = CONFIG.chest;
@@ -326,9 +432,11 @@ function getChestUpgradeCost(level = state.chestLevel) {
     to <= c.maxLevel
       ? toLegacyGold(c.upgradeBaseCost) * Math.pow(c.upgradeCostGrowth, level - 1)
       : toLegacyGold(c.upgradeBaseCost) * Math.pow(c.upgradeCostGrowth, c.maxLevel - 2) * Math.pow(c.upgradeCostGrowthBeyond, to - c.maxLevel);
+  const late = c.lateGold && to >= c.lateGold.fromLevel ? c.lateGold.mult : 1; // 前快後慢（PLAN.md 2.42 第 4 段）
   return {
-    gold: fromLegacyGold(gold), // gold 是 1.5.0 的單位（scale.js 的 toLegacyGold）
-    stones: c.upgradeStoneReq[to] || 0,
+    gold: fromLegacyGold(gold * late), // gold 是 1.5.0 的單位（scale.js 的 toLegacyGold）
+    stones: 0, // v21 起升階不要仙玉（改成器魂，PLAN.md 2.42）
+    soul: getSoulNeed(to),
     ironPerSegment: (c.upgradeIronBeyond && c.upgradeIronBeyond[to]) || 0,
   };
 }
@@ -389,17 +497,19 @@ function fillChestSegment() {
   return true;
 }
 
-/** 可以升階嗎（強化條填滿＋仙玉足夠） */
+/** 可以升階嗎（強化條填滿＋仙玉、器魂足夠） */
 function canUpgradeChest() {
   if (!isFeatureOpen('chestUpgrade') || !isChestProgressFull()) return false;
   const cost = getChestUpgradeCost();
-  return !!cost && state.upgradeStones >= cost.stones;
+  return !!cost && state.upgradeStones >= cost.stones && state.materials.soul >= cost.soul;
 }
 
-/** 升階（扣仙玉、強化條歸零）；成功回傳 true */
+/** 升階（扣仙玉、器魂，強化條歸零）；成功回傳 true */
 function upgradeChest() {
   if (!canUpgradeChest()) return false;
-  state.upgradeStones -= getChestUpgradeCost().stones;
+  const cost = /** @type {{stones: number, soul: number}} */ (getChestUpgradeCost());
+  state.upgradeStones -= cost.stones;
+  state.materials.soul -= cost.soul;
   state.chestLevel++;
   state.chestProgress = 0;
   return true;
@@ -411,6 +521,7 @@ function upgradeChest() {
 const autoRun = {
   active: false,
   timer: 0, // 距離下一次開箱的秒數
+  opened: 0, // 這次自動開爐累計開出的件數（件數上限用，v21）
 };
 
 function getAutoOpenInterval() {
@@ -418,15 +529,21 @@ function getAutoOpenInterval() {
   return ((state.autoOpenSettings.speed === 2 ? a.fastIntervalMs : a.intervalMs) / 1000) * getAscChestSpeedMult(); // 爐火純青
 }
 
+/**
+ * 開始自動開爐
+ * @returns {true | 'noKeys' | 'goalsMet'} 不能開始時回傳原因
+ */
 function startAutoOpen() {
-  if (getAutoBatch() <= 0) return false;
+  if (areAllSlotGoalsMet()) return 'goalsMet';
+  if (getAutoBatch() <= 0) return 'noKeys';
   autoRun.active = true;
   autoRun.timer = 0; // 立刻開第一次
+  autoRun.opened = 0;
   onGameEvent('autoChanged', { active: true });
   return true;
 }
 
-/** @param {string} reason 'user' | 'noKeys' | 'rarity' */
+/** @param {string} reason 'user' | 'noKeys' | 'rarity' | 'limit'（件數上限，v21） */
 function stopAutoOpen(reason = 'user') {
   if (!autoRun.active) return;
   autoRun.active = false;
@@ -447,5 +564,8 @@ function updateAutoOpen(dt) {
   const result = openChest(true);
   if (!result) return;
   onGameEvent('chestOpened', result);
+  autoRun.opened += result.items.length;
+  const limit = state.autoOpenSettings.stopAfter;
   if (result.stopTriggered) stopAutoOpen('rarity');
+  else if (limit > 0 && autoRun.opened >= limit) stopAutoOpen('limit');
 }

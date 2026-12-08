@@ -65,7 +65,6 @@ const SCALE_FIELDS = [
   ['salvage.base', 'gold'],
   ['chest.keysPerItem', 'keys'],
   ['chest.upgradeBaseCost', 'gold'],
-  ['chest.upgradeStoneReq.*', 'stones'],
   ['chest.upgradeIronBeyond.*', 'iron'], // B2：21 階以上每格的玄鐵
   ['rarities.*.salvageIron', 'iron'], // B2：神品分解的玄鐵
   // 主線獎勵

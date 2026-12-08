@@ -8,7 +8,7 @@ const CONFIG = {
   // ---------- 存檔 ----------
   save: {
     key: 'chestIdleRPG_save', // localStorage 的 key
-    version: 20, // 1→2 道途；2→3 靈獸、每日任務、秘境購買；3→4 裝備外觀/套裝/強化/圖鑑、成就、簽到、商店、音量；4→5 福利、信箱、賽季戰令、累計儲值；5→6 開爐保底、靈獸蛋保底、Boss 戰意、秘境掃蕩紀錄；6→7 數值放大；7→8 功能開放表、開爐件數 13 檔；8→9 章節首殺獎勵（已通過的章節寄到信箱）；9→10 道途天賦（dao.talents）；10→11 每日任務池、每週任務、活躍度寶箱、月曆簽到；11→12 飛升（state.ascension）；12→13 爐階 21～30、神品、天劫里程碑（ascension.bestFinalTier 等）；13→14 第 2 次飛升送神品（已飛升 2 次以上寄到信箱補發）；14→15 靈獸覺醒（beasts.owned.*.awakened）；15→16 存檔保護（state.backup）；16→17 鎮妖塔每日塔俸（dungeons.tower.sweepDate）；17→18 神品煉化（refine、materials.marrow；已飛升 15 次以上直接開放、贈禮寄到信箱）；18→19 魂契（beasts.pact）；19→20 數值尺度縮小（屬性 ÷1,000,000、靈石 ÷1,000）與信箱公告
+    version: 21, // 1→2 道途；2→3 靈獸、每日任務、秘境購買；3→4 裝備外觀/套裝/強化/圖鑑、成就、簽到、商店、音量；4→5 福利、信箱、賽季戰令、累計儲值；5→6 開爐保底、靈獸蛋保底、Boss 戰意、秘境掃蕩紀錄；6→7 數值放大；7→8 功能開放表、開爐件數 13 檔；8→9 章節首殺獎勵（已通過的章節寄到信箱）；9→10 道途天賦（dao.talents）；10→11 每日任務池、每週任務、活躍度寶箱、月曆簽到；11→12 飛升（state.ascension）；12→13 爐階 21～30、神品、天劫里程碑（ascension.bestFinalTier 等）；13→14 第 2 次飛升送神品（已飛升 2 次以上寄到信箱補發）；14→15 靈獸覺醒（beasts.owned.*.awakened）；15→16 存檔保護（state.backup）；16→17 鎮妖塔每日塔俸（dungeons.tower.sweepDate）；17→18 神品煉化（refine、materials.marrow；已飛升 15 次以上直接開放、贈禮寄到信箱）；18→19 魂契（beasts.pact）；19→20 數值尺度縮小（屬性 ÷1,000,000、靈石 ÷1,000）與信箱公告；20→21 自動開爐停止目標（autoOpenSettings.slotGoals、stopAfter）、器魂（materials.soul、soulPity）
     autoSaveIntervalMs: 10000, // 自動存檔間隔
     // v19 → v20 遷移寄出的公告信（v1.6，PLAN.md 2.36；信箱的公告沒有附件，玩家按「已讀」標記）
     scaleNotice: {
@@ -24,7 +24,7 @@ const CONFIG = {
   },
 
   // ---------- 版本（路線圖 C4）：sw.js 的 VERSION 要一樣；發布新版時兩個一起改，玩家才會看到「有新版本」 ----------
-  app: { version: '1.6.1' },
+  app: { version: '1.7.0' },
 
   // ---------- 存檔保護（路線圖 C1，PLAN.md 2.26；backup.js） ----------
   //   自動備份：最多 slots 份（最舊的先刪），每 intervalMinutes 分鐘在線一份、每天第一次上線一份；存在 localStorage 的 autoKey
@@ -231,8 +231,20 @@ const CONFIG = {
     // 21 階以上每強化一格另外要的玄鐵（基準單位；key = 升到第幾階）。B2 使用者決定：讓聚寶的玄鐵收入有用處，但不能卡在玄鐵
     //   模擬（PLAN.md 2.24）：2→11 時一半的日子「靈石夠、玄鐵不夠」，減半後 0%
     upgradeIronBeyond: { 21: 1, 22: 1, 23: 2, 24: 2, 25: 3, 26: 3, 27: 4, 28: 4, 29: 5, 30: 5 },
-    // 升到指定等級額外需要的仙玉（按「升階」時扣除）
-    upgradeStoneReq: { 5: 3, 10: 8, 15: 15, 20: 25, 25: 40, 30: 60 },
+    // 器魂（v21，2026-12-08 使用者決定，PLAN.md 2.42）：開爐時每件有機率掉落、有保底；升階（6 格填滿後按「升階」）時扣除。
+    //   取代原本 5／10／15／20／25／30 階的仙玉門檻（upgradeStoneReq）。商店買不到（VIP 門檻贈送之後再設計）。
+    //   大階層：每 5 階一層。掉落率與保底依「目前爐階 ÷ 5（無條件捨去）」查表：升到 5、10、15…階時提高。
+    //   數量（need，key = 升到第幾階）：每 5 階前兩階只要靈石（讓玩家累積），後兩階一般、第 5 階（跨大階層）較多；每一層約 ×1.5。
+    //   起始值依模擬校準到 1.6.0 的爐階速度（PLAN.md 2.42）
+    soul: {
+      rateByBand: [1.5, 2, 2.5, 3, 3.5, 4, 4.5], // 每件掉落機率（%）：爐階 1～4、5～9、10～14、15～19、20～24、25～29、30
+      pityByBand: [100, 75, 60, 50, 45, 40, 35], // 保底：連續這麼多件沒掉，這一件必掉 1 個
+      // 2026-12-08 使用者選「乙＋前快後慢」（PLAN.md 2.42 第 4 段）：15 階以前很少（不擋人、只是讓玩家認識器魂），
+      //   16 階以後 = 1.6.0 模擬裡這一層的開爐件數 × 掉落率 × 1.0（器魂變成主要門檻，靈石另外減半：lateGold）
+      need: { 3: 1, 4: 1, 5: 2, 8: 2, 9: 2, 10: 5, 13: 7, 14: 7, 15: 18, 18: 255, 19: 255, 20: 620, 23: 700, 24: 700, 25: 1740, 28: 1240, 29: 1240, 30: 3120 },
+    },
+    // 前快後慢（PLAN.md 2.42 第 4 段）：升到 fromLevel 階以上時，升階的靈石總額 × mult（器魂接手當門檻，爐階速度維持）
+    lateGold: { fromLevel: 21, mult: 0.6 }, // 2026-12-08 使用者選 A：從 21 階才打折（16～20 階打折會讓主線快 6～7%，PLAN.md 2.42 第 5 段）
     // 開爐保底（以件數計算；一次開 ×10 算 10 件）：
     //   連續 count 件都沒有開出 rarity 以上，第 count 件必定是該品階（高品階保底優先判定）。
     //   開出該品階以上時歸零。目前爐階完全開不出該品階時不累計（例如 1 階爐不會累計仙品保底）。
@@ -314,18 +326,20 @@ const CONFIG = {
   // ---------- 開爐件數檔位（功能開放表的一部分） ----------
   // cond：免費解鎖條件（每一檔都能靠進度解鎖）；monthCard：月卡生效中時的提早解鎖條件
   chestTiers: [
+    // 2026-12-08 使用者決定（PLAN.md 2.42）：件數全部改綁爐階（原本一部分綁最高通關）。
+    //   對照 1.6.0 模擬裡各檔解鎖時的爐階中位數換算，解鎖時間和原本差不多（月卡提早解鎖照原本提早的幅度換算）
     { count: 1, cond: null },
-    { count: 2, cond: { stage: 5 } },
-    { count: 4, cond: { stage: 11 } },
-    { count: 6, cond: { stage: 21 } },
-    { count: 8, cond: { stage: 31 } },
-    { count: 10, cond: { chest: 8 }, monthCard: { stage: 31 } },
-    { count: 12, cond: { stage: 51 } },
-    { count: 15, cond: { stage: 61 }, monthCard: { stage: 41 } },
+    { count: 2, cond: { chest: 2 } },
+    { count: 4, cond: { chest: 3 } },
+    { count: 6, cond: { chest: 5 } },
+    { count: 8, cond: { chest: 6 } },
+    { count: 10, cond: { chest: 8 }, monthCard: { chest: 6 } },
+    { count: 12, cond: { chest: 9 } },
+    { count: 15, cond: { chest: 11 }, monthCard: { chest: 7 } },
     { count: 20, cond: { chest: 12 }, monthCard: { chest: 8 } },
-    { count: 30, cond: { stage: 81 }, monthCard: { stage: 61 } },
+    { count: 30, cond: { chest: 13 }, monthCard: { chest: 11 } },
     { count: 40, cond: { chest: 15 }, monthCard: { chest: 12 } },
-    { count: 50, cond: { stage: 91 }, monthCard: { stage: 81 } },
+    { count: 50, cond: { chest: 16 }, monthCard: { chest: 13 } },
     { count: 60, cond: { chest: 18 }, monthCard: { chest: 15 } },
   ],
 
@@ -341,7 +355,10 @@ const CONFIG = {
       requireBetter: true, // 只保留戰力高於目前裝備的
       batch: 1, // 一次開爐件數（只能選已解鎖的檔位）
       speed: 1, // 1 或 2
+      stopAfter: 500, // 件數上限：這次自動開爐累計開出這麼多件後停止（0 = 不限；v21，PLAN.md 2.41）
+      // slotGoals：部位目標（v21），每個部位 { rarity, affix }，rarity -1 = 沒設；在 state.js 的 makeDefaultSlotGoals() 建立
     },
+    stopAfterOptions: [100, 500, 1000, 0], // 件數上限的選項（0 = 不限）
   },
 
   // ---------- 戰鬥 ----------

@@ -470,6 +470,7 @@ function onGameEvent(name, data) {
     case 'autoChanged':
       if (!data.active && data.reason === 'noKeys') toast('爐火符用完，自動開爐已停止');
       if (!data.active && data.reason === 'rarity') toast(`${ri('star')} 煉出符合目標的法寶，自動開爐已停止`, CONFIG.fx.toast.long);
+      if (!data.active && data.reason === 'limit') toast(`已開 ${fmtNum(autoRun.opened)} 件（件數上限），自動開爐已停止`, CONFIG.fx.toast.long);
       renderChest();
       break;
 

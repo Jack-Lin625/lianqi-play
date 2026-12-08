@@ -24,7 +24,20 @@ function onOpenChest() {
 /** 按下「自動」 */
 function onToggleAuto() {
   if (autoRun.active) stopAutoOpen('user');
-  else if (!startAutoOpen()) toast('爐火符不足');
+  else {
+    const r = startAutoOpen();
+    if (r === 'noKeys') toast('爐火符不足');
+    else if (r === 'goalsMet') toast('部位目標已全部達成，到煉器爐分頁調整目標');
+    else {
+      // 目標品階目前爐階開不出來：提醒會開到件數上限（或爐火符用完）才停
+      const miss = getUnreachableGoalRarities();
+      if (miss.length > 0) {
+        const names = miss.map((r) => CONFIG.rarities[r].name).join('、');
+        const until = state.autoOpenSettings.stopAfter > 0 ? `開到件數上限（${state.autoOpenSettings.stopAfter} 件）` : '爐火符用完';
+        toast(`目前爐階開不出${names}，會${until}才停`, CONFIG.fx.toast.long);
+      }
+    }
+  }
   saveGame();
 }
 
