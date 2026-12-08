@@ -58,7 +58,7 @@ function trialWinRate(tier, games) {
   for (let i = 0; i < games; i++) {
     const hero = createHero();
     hero.atk *= fury;
-    hero.maxHp = Math.round(hero.maxHp * fury);
+    hero.maxHp = roundStatAmt(hero.maxHp * fury);
     hero.hp = hero.maxHp;
     const bt = createBattle(hero, createMonster(getMaxStage(), true), { timeLimit: CONFIG.boss.timeLimitSec });
     let guard = 0;

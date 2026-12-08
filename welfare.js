@@ -77,7 +77,7 @@ function addMail(title, desc, reward) {
 function claimMail(id) {
   if (!isFeatureOpen('pass')) return null; // 信箱與戰令一起開放
   const i = state.mail.findIndex((m) => m.id === id);
-  if (i < 0) return null;
+  if (i < 0 || state.mail[i].notice) return null; // 公告沒有附件（v1.6），用 readMail／deleteMail
   const [mail] = state.mail.splice(i, 1);
   return grantRewards(mail.reward, 'mail');
 }
@@ -87,11 +87,36 @@ function claimMail(id) {
  * @returns {RewardGot|null}
  */
 function claimAllMail() {
-  if (!state.mail.length) return null;
-  const list = state.mail.map((m) => m.id).map((id) => claimMail(id));
-  return mergeRewardGot(list);
+  const ids = state.mail.filter((m) => !m.notice).map((m) => m.id);
+  if (!ids.length) return null;
+  return mergeRewardGot(ids.map((id) => claimMail(id)));
 }
 
+/**
+ * 公告標為已讀（v1.6；公告沒有附件，讀過之後留在信箱，可以刪除）
+ * @param {number} id
+ * @returns {boolean}
+ */
+function readMail(id) {
+  const m = state.mail.find((x) => x.id === id);
+  if (!m || !m.notice || m.read) return false;
+  m.read = true;
+  return true;
+}
+
+/**
+ * 刪除已讀的公告
+ * @param {number} id
+ * @returns {boolean}
+ */
+function deleteMail(id) {
+  const i = state.mail.findIndex((x) => x.id === id && x.notice && x.read);
+  if (i < 0) return false;
+  state.mail.splice(i, 1);
+  return true;
+}
+
+/** 需要處理的信件數（紅點）：有附件的信 ＋ 未讀的公告 */
 function countMail() {
-  return state.mail.length;
+  return state.mail.filter((m) => !m.notice || !m.read).length;
 }

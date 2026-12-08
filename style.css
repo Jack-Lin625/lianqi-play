@@ -4308,6 +4308,34 @@ body.slowmo .float-num {
   font-size: 11px;
   opacity: 0.7;
 }
+/* 公告（v1.6）：沒有附件；讀過的變淡、可以刪除 */
+.mail-tag {
+  display: inline-block;
+  font-size: 11px;
+  padding: 0 6px;
+  margin-right: 6px;
+  border-radius: 8px;
+  background: #8a2a22;
+  color: #fff;
+  vertical-align: 1px;
+}
+.mail-notice.is-read .daily-main {
+  opacity: 0.6;
+}
+.mail-notice .daily-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.mail-read {
+  font-size: 11px;
+  opacity: 0.7;
+}
+.mail-del {
+  min-height: 40px;
+  padding: 0 10px;
+}
 
 /* ===================== 第三階段：保底、戰意、掃蕩、套裝提示 ===================== */
 

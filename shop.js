@@ -40,7 +40,7 @@ function getMarketEntry(id) {
 }
 
 function getMarketPrice(entry) {
-  return Math.round(entry.price * (1 + getBestStage() * CONFIG.shop.market.priceScale));
+  return fromLegacyGold(toLegacyGold(entry.price) * (1 + getBestStage() * CONFIG.shop.market.priceScale));
 }
 
 function getMarketRefreshCost() {

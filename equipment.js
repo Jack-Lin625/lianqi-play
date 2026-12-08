@@ -41,7 +41,7 @@ function makeId() {
 /** 依屬性種類取整：固定值取整數（最低 1），百分比 / 攻速保留 4 位小數 */
 function roundStat(key, value) {
   const def = CONFIG.statDefs[key];
-  if (def && !def.pct && def.decimals === 0) return Math.max(1, Math.round(value));
+  if (def && !def.pct && def.decimals === 0) return roundStatAmt(value, true); // 攻擊／氣血／護體：1.5.0 的格點（scale.js）
   return Math.round(value * 10000) / 10000;
 }
 
@@ -295,7 +295,7 @@ function getPowerDisplayScale(path = state && state.dao ? state.dao.path : null)
 function calcPower(s, extras = {}, alpha = getPowerAlpha()) {
   const off = Math.max(0, calcOffense(s, extras));
   const ehp = Math.max(0, CONFIG.power.hp * calcEffectiveHp(s, extras));
-  return Math.round(2 * Math.pow(off, alpha) * Math.pow(ehp, 1 - alpha));
+  return roundStatAmt(2 * Math.pow(off, alpha) * Math.pow(ehp, 1 - alpha));
 }
 
 /** 這件裝備單獨的戰力 = (裸裝 + 此裝備) 的戰力 - 裸裝戰力（不含道途，讓法寶之間比較基準一致；護體照目前最高關卡換算減傷） */

@@ -35,27 +35,46 @@ function renderMail(force = false) {
   const list = state.mail
     .slice()
     .reverse()
-    .map(
-      (m) => `<div class="daily-row">
-        <div class="daily-main"><div class="daily-name">${m.title}</div>
+    .map((m) => {
+      // 公告（v1.6）：沒有附件，按「已讀」標記；讀過的變淡、可以刪除
+      const side = !m.notice
+        ? `<button class="daily-claim" data-act="claim" data-arg="${m.id}">領取</button>`
+        : m.read
+          ? `<span class="mail-read">已讀</span><button class="btn-secondary mail-del" data-act="del" data-arg="${m.id}">刪除</button>`
+          : `<button class="daily-claim" data-act="read" data-arg="${m.id}">已讀</button>`;
+      return `<div class="daily-row${m.notice ? ' mail-notice' : ''}${m.notice && m.read ? ' is-read' : ''}">
+        <div class="daily-main"><div class="daily-name">${m.notice ? '<span class="mail-tag">公告</span>' : ''}${m.title}</div>
           <div class="daily-desc">${m.desc}</div>
-          <div class="daily-desc">${rewardSpecHTML(m.reward)}</div>
+          ${m.notice ? '' : `<div class="daily-desc">${rewardSpecHTML(m.reward)}</div>`}
           <div class="daily-desc mail-time">${new Date(m.time).toLocaleString()}</div></div>
-        <div class="daily-side"><button class="daily-claim" data-act="claim" data-arg="${m.id}">領取</button></div>
-      </div>`
-    )
+        <div class="daily-side">${side}</div>
+      </div>`;
+    })
     .join('');
+  const hasReward = state.mail.some((m) => !m.notice);
   const panel = $('#mail-panel');
   setHTML(
     panel,
     `<div class="card"><div class="sub-title">${icon('scroll')}信箱<small class="daily-reset">${state.mail.length} 封</small></div>
-      ${state.mail.length ? `<button class="btn-secondary mail-all" data-act="all">全部領取</button>${list}` : '<div class="queue-hint">沒有信件。賽季結束時未領的戰令獎勵會寄到這裡。</div>'}
+      ${state.mail.length ? `${hasReward ? '<button class="btn-secondary mail-all" data-act="all">全部領取</button>' : ''}${list}` : '<div class="queue-hint">沒有信件。賽季結束時未領的戰令獎勵會寄到這裡。</div>'}
     </div>`
   );
   bindPanel(panel, {
     claim: (id) => {
       const got = claimMail(Number(id));
       if (got) afterMailClaim(got);
+    },
+    read: (id) => {
+      if (!readMail(Number(id))) return;
+      saveGame();
+      renderAll();
+      renderMail(true);
+    },
+    del: (id) => {
+      if (!deleteMail(Number(id))) return;
+      saveGame();
+      renderAll();
+      renderMail(true);
     },
     all: () => {
       const got = claimAllMail();

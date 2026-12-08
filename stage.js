@@ -130,7 +130,7 @@ function createMonster(total, isBoss) {
 function getKillGold(total) {
   const r = CONFIG.stageRewards;
   const double = isDoubleActive() ? CONFIG.shop.doubleCardMult : 1; // 雙倍收益卡
-  return Math.round(r.killGoldBase * (1 + total * r.killGoldScale) * (1 + getCurrentStats().goldPct) * double * getAscGoldMult()); // getAscGoldMult：聚寶
+  return fromLegacyGold(toLegacyGold(r.killGoldBase) * (1 + total * r.killGoldScale) * (1 + getCurrentStats().goldPct) * double * getAscGoldMult()); // getAscGoldMult：聚寶
 }
 
 // ---------- 主線執行狀態（不存檔） ----------
@@ -173,8 +173,8 @@ function applyStatsToHero(hero) {
     lifesteal: s.lifesteal,
     dodge: s.dodge,
   });
-  hero.maxHp = Math.max(1, Math.round(s.hp));
-  if (hero.hp > 0) hero.hp = Math.max(1, Math.round(hero.maxHp * ratio));
+  hero.maxHp = roundStatAmt(s.hp, true);
+  if (hero.hp > 0) hero.hp = roundStatAmt(hero.maxHp * ratio, true);
   setFighterSkill(hero, withCdr(getDaoSkill(), s.cdr)); // 道途改變時換技能；同一技能保留冷卻進度
   setFighterPets(hero, getDeployedBeastAttacks().map((a) => withCdr(a, s.cdr))); // 上陣靈獸改變時更新
   hero.effects = getEquippedEffects(); // 仙品特效
@@ -201,8 +201,8 @@ function applyBossFury(hero) {
   if (!hero || mult === 1) return;
   const ratio = hero.hp / hero.maxHp;
   hero.atk *= mult;
-  hero.maxHp = Math.max(1, Math.round(hero.maxHp * mult));
-  if (hero.hp > 0) hero.hp = Math.max(1, Math.round(hero.maxHp * ratio));
+  hero.maxHp = roundStatAmt(hero.maxHp * mult, true);
+  if (hero.hp > 0) hero.hp = roundStatAmt(hero.maxHp * ratio, true);
 }
 
 /** 挑戰 Boss 失敗：該 Boss 的戰意 +1 層（換了別的 Boss 就重新計算） */

@@ -29,6 +29,7 @@ function getAutoBackups() {
  * @param {AutoBackup[]} list
  */
 function writeAutoBackups(list) {
+  if (isSaveLocked()) return false; // 主存檔是較新版本的存檔：不寫備份（會蓋掉原本的備份）
   const arr = list.slice(0, CONFIG.backup.slots);
   while (arr.length) {
     try {
@@ -185,6 +186,19 @@ function markExported() {
   saveGame();
 }
 
+/** 把一段文字當成存檔檔案下載（下載存檔、鎖定時匯出原始存檔共用）；丟出錯誤表示瀏覽器擋下載 */
+function saveTextAsFile(text) {
+  const blob = new Blob([text], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = getSaveFileName();
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 /**
  * 下載存檔檔案
  * @returns {boolean} 瀏覽器有沒有開始下載（試玩頁的框架可能擋下載，這時改用複製文字）
@@ -199,19 +213,32 @@ function downloadSaveFile() {
     } finally {
       state.backup.lastExportAt = prev;
     }
-    const blob = new Blob([text], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = getSaveFileName();
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    saveTextAsFile(text);
     markExported();
     return true;
   } catch (e) {
     return false;
+  }
+}
+
+/**
+ * 存檔鎖定（主存檔比目前遊戲新）時的匯出：目前的 state 只是空白的預設值，要匯出的是瀏覽器裡原封不動的主存檔
+ * 不改任何存檔（不呼叫 markExported）
+ * @returns {{ok: boolean, text: string}} text 是主存檔原文（讀不到時是空字串）；ok 表示瀏覽器有沒有開始下載（沒有時由畫面顯示文字讓玩家複製）
+ */
+function exportRawMainSave() {
+  let text = '';
+  try {
+    text = localStorage.getItem(CONFIG.save.key) || '';
+  } catch (e) {
+    text = '';
+  }
+  if (!text) return { ok: false, text };
+  try {
+    saveTextAsFile(text);
+    return { ok: true, text };
+  } catch (e) {
+    return { ok: false, text };
   }
 }
 

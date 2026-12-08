@@ -21,6 +21,11 @@ function isDungeonUnlocked(type) {
   return isFeatureOpen(DUNGEON_FEATURES[type]);
 }
 
+/** 靈石秘境：總傷害換成的靈石（結算與進行中的顯示共用；取整照 1.5.0 的格點，scale.js 的 roundGoldAmt） */
+function getGoldDungeonGold(damage, difficulty) {
+  return roundGoldAmt(damage * CONFIG.dungeons.gold.goldPerDamage * getDifficultyConfig('gold', difficulty).mult);
+}
+
 /** 已解鎖的最高難度（1 起算；沒有難度的副本回傳 1） */
 function getUnlockedDifficulty(type) {
   const diffs = CONFIG.dungeons[type].difficulties;
@@ -205,8 +210,7 @@ function endDungeon(reason) {
 
   const rec = state.dungeons.records;
   if (run.type === 'gold') {
-    const mult = getDifficultyConfig('gold', run.difficulty).mult;
-    const gold = Math.round(result.damage * cfg.goldPerDamage * mult);
+    const gold = getGoldDungeonGold(result.damage, run.difficulty);
     state.gold += gold;
     run.earned.gold += gold;
     rec.gold[run.difficulty] = Math.max(rec.gold[run.difficulty] || 0, gold);
@@ -388,7 +392,7 @@ function onKeyMonsterKilled() {
   const keys = scaleKeyIncome(cfg.keysPerWave * getDifficultyConfig('key', run.difficulty).keyMult);
   state.keys += keys;
   run.earned.keys += keys;
-  run.hero.hp = Math.min(run.hero.maxHp, run.hero.hp + Math.round(run.hero.maxHp * cfg.healBetweenWavesPct));
+  run.hero.hp = Math.min(run.hero.maxHp, run.hero.hp + roundStatAmt(run.hero.maxHp * cfg.healBetweenWavesPct));
   // 第 5、10 波有機率掉落靈獸蛋（保底：沒掉時累積機率，見 rollKeyEgg）
   const eggs = rollKeyEgg(run.wave);
   if (eggs) run.earned.eggs += eggs;
@@ -593,12 +597,12 @@ function spawnWorldBoss() {
 
 /** 世界 Boss 區間門檻：hpMult × 最高通關關卡的小怪 HP */
 function getWorldBossTierDamage(tier) {
-  return Math.round(tier.hpMult * getMonsterStats(getDungeonBaseStage(), false).hp);
+  return roundStatAmt(tier.hpMult * getMonsterStats(getDungeonBaseStage(), false).hp);
 }
 
 /** 世界 Boss 區間金幣：隨進度成長 */
 function getWorldBossTierGold(tier) {
-  return Math.round(tier.gold * (1 + getDungeonBaseStage() * CONFIG.stageRewards.killGoldScale));
+  return fromLegacyGold(toLegacyGold(tier.gold) * (1 + getDungeonBaseStage() * CONFIG.stageRewards.killGoldScale));
 }
 
 /** 世界 Boss：下一個傷害區間的門檻（沒有則回傳 null） */

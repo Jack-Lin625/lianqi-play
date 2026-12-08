@@ -184,3 +184,57 @@ function applyScale(cfg) {
 }
 
 applyScale(CONFIG);
+
+// ---------- v1.6 取整格點（PLAN.md 2.36 第 10、11 段） ----------
+// v1.6 把屬性縮小 1,000,000 倍、靈石縮小 1,000 倍（CONFIG.scale ÷ CONFIG.legacyScale）。
+// 1.5.0 在計算途中把傷害、氣血、法寶主屬性、擊殺靈石等取整數；直接沿用 Math.round 會讓取整的格點變粗 1,000,000／1,000 倍。
+// 為了對齊 1.5.0 的格點，計算途中的取整改用下面兩個函式：先乘回 1.5.0 的單位、取整數、再除回來，
+// 結果就是「1.5.0 的整數 ÷ 倍率」（同一個角色、同一組亂數，數字和 1.5.0 只差單位）。
+// 只在顯示或結算時取整、本來就是整數的地方不用這兩個函式。
+const STAT_GRID = CONFIG.legacyScale.stats / CONFIG.scale.stats; // 1,000,000：1.5.0 的 1 = 現在的 1／1,000,000
+const GOLD_GRID = CONFIG.legacyScale.gold / CONFIG.scale.gold; // 1,000
+
+/**
+ * 在 1.5.0 的格點上取整（共用）：v × grid（換回 1.5.0 的單位）→ Math.round → ÷ grid。
+ * 例：12.345000000001 × 1,000,000 = 12345000.000001 → 12345000 → 12.345，和 1.5.0 對 12345000.000001 取整的結果相同。
+ * 不另外先「修掉」浮點誤差：v × grid 和 1.5.0 直接算出的值只差最後幾位（約 1e-16 倍），
+ * 只有剛好落在 .5 邊界上才可能不同；先修到固定小數位反而會讓 1.5.0 本來就接近 .5 的值變成不同。
+ * @param {number} v
+ * @param {number} grid
+ * @param {boolean} atLeastOne 對應 1.5.0 的 Math.max(1, Math.round(…))：最少 1 格
+ */
+function roundOnGrid(v, grid, atLeastOne) {
+  let n = Math.round(v * grid);
+  if (atLeastOne && n < 1) n = 1;
+  return n / grid;
+}
+
+/** 屬性類數值（傷害、氣血、回復、法寶主屬性、戰力）在計算途中取整：1.5.0 的 Math.round（atLeastOne 時是 Math.max(1, Math.round(…))） */
+function roundStatAmt(v, atLeastOne = false) {
+  return roundOnGrid(v, STAT_GRID, atLeastOne);
+}
+
+/** 靈石在計算途中取整（擊殺靈石、費用、價格、秘境靈石）：1.5.0 的 Math.round */
+function roundGoldAmt(v) {
+  return roundOnGrid(v, GOLD_GRID, false);
+}
+
+// 靈石的取整還要注意浮點計算的順序：1.5.0 是「基準值（已經 ×1,000）× 各倍率」再取整。
+// 倍率裡常有剛好的小數（例如聚寶 ×1.15、靈獸靈石掉落 +5%），結果常剛好落在 .5；
+// 這時 1.5.0 和「先用現在的單位算、最後才 ×1,000」只差最後一位，卻會進位到不同邊（第一次飛升後約 4% 的擊殺靈石差 1／1,000 靈石）。
+// 所以靈石的取整照 1.5.0 的順序算：先把基準值換回 1.5.0 的單位（toLegacyGold），乘完倍率再取整、除回來（fromLegacyGold）。
+
+/** config 的靈石基準值換回 1.5.0 的單位（× 1,000；和 1.5.0 的 scale.js 乘法結果完全相同） */
+function toLegacyGold(v) {
+  return v * GOLD_GRID;
+}
+
+/** 已經在格點上的靈石（例如取整過的費用）換回 1.5.0 的整數 */
+function legacyGoldInt(v) {
+  return Math.round(v * GOLD_GRID);
+}
+
+/** 1.5.0 單位的靈石取整數，再換回現在的單位（1.5.0 的 Math.round） */
+function fromLegacyGold(x) {
+  return Math.round(x) / GOLD_GRID;
+}

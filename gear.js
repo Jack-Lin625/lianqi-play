@@ -197,7 +197,7 @@ function getEnhanceCost(slot) {
   const next = lv + 1;
   return {
     next,
-    gold: Math.round(e.goldBase * Math.pow(e.goldGrowth, lv) * (1 + getBestStage() * e.stageScale)),
+    gold: fromLegacyGold(toLegacyGold(e.goldBase) * Math.pow(e.goldGrowth, lv) * (1 + getBestStage() * e.stageScale)),
     iron: e.ironCost[next] || 0,
     rate: next > e.safeUntil ? e.successRates[next] : 1,
   };

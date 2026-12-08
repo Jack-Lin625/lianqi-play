@@ -254,6 +254,6 @@ function onAscendDao() {
 function playTalentEvent(ev) {
   if (ev.id === 'reflect') {
     const target = ev.side === 'hero' ? 'enemy' : 'hero';
-    spawnFloat(target, `<small>金鐘罩</small>${fmtNum(ev.damage)}`, 'proc');
+    spawnFloat(target, `<small>金鐘罩</small>${fmtAmt(ev.damage)}`, 'proc');
   }
 }

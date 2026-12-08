@@ -38,7 +38,7 @@ function awakenCardHTML(key) {
   if (o.star < CONFIG.beasts.starMax) return '';
   if (!isFeatureOpen('beastAwaken')) return `<div class="awaken-hint">${getCondText(getFeature('beastAwaken').cond)}後可以覺醒</div>`;
   const enough = state.beasts.essence >= aw.cost;
-  return `<button class="btn-primary btn-awaken" data-awaken="${key}" ${enough ? '' : 'disabled'}>覺醒 ${ri('essence')}${fmtNum(aw.cost)}</button>`;
+  return `<button class="btn-primary btn-awaken" data-awaken="${key}" ${enough ? '' : 'disabled'}>覺醒 ${ri('essence')}${fmtCost(aw.cost)}</button>`;
 }
 
 /** 綁定卡片上的覺醒按鈕 */
@@ -69,7 +69,7 @@ function openAwakenConfirm(key) {
       ${aw.opener ? '<div><span>先手（上陣時）</span><b>每場戰鬥一開始立刻出手一次</b></div>' : ''}
       <div><span>覺醒共鳴（不必上陣）</span><b>${n ? awakenResonanceText(n) : '無'} → ${awakenResonanceText(n + 1)}</b></div>
     </div>
-    <div class="awaken-cost">消耗 ${ri('essence')}靈獸精魄 ${fmtNum(aw.cost)}（目前 ${fmtNum(state.beasts.essence)}）。覺醒是永久的，飛升不會重置。</div>
+    <div class="awaken-cost">消耗 ${ri('essence')}靈獸精魄 ${fmtCost(aw.cost)}（目前 ${fmtNum(state.beasts.essence)}）。覺醒是永久的，飛升不會重置。</div>
     <div class="modal-buttons">
       <button class="btn-secondary" data-act="cancel">再想想</button>
       <button class="btn-equip" data-act="ok">覺 醒</button>

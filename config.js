@@ -8,8 +8,13 @@ const CONFIG = {
   // ---------- 存檔 ----------
   save: {
     key: 'chestIdleRPG_save', // localStorage 的 key
-    version: 19, // 1→2 道途；2→3 靈獸、每日任務、秘境購買；3→4 裝備外觀/套裝/強化/圖鑑、成就、簽到、商店、音量；4→5 福利、信箱、賽季戰令、累計儲值；5→6 開爐保底、靈獸蛋保底、Boss 戰意、秘境掃蕩紀錄；6→7 數值放大；7→8 功能開放表、開爐件數 13 檔；8→9 章節首殺獎勵（已通過的章節寄到信箱）；9→10 道途天賦（dao.talents）；10→11 每日任務池、每週任務、活躍度寶箱、月曆簽到；11→12 飛升（state.ascension）；12→13 爐階 21～30、神品、天劫里程碑（ascension.bestFinalTier 等）；13→14 第 2 次飛升送神品（已飛升 2 次以上寄到信箱補發）；14→15 靈獸覺醒（beasts.owned.*.awakened）；15→16 存檔保護（state.backup）；16→17 鎮妖塔每日塔俸（dungeons.tower.sweepDate）；17→18 神品煉化（refine、materials.marrow；已飛升 15 次以上直接開放、贈禮寄到信箱）；18→19 魂契（beasts.pact）
+    version: 20, // 1→2 道途；2→3 靈獸、每日任務、秘境購買；3→4 裝備外觀/套裝/強化/圖鑑、成就、簽到、商店、音量；4→5 福利、信箱、賽季戰令、累計儲值；5→6 開爐保底、靈獸蛋保底、Boss 戰意、秘境掃蕩紀錄；6→7 數值放大；7→8 功能開放表、開爐件數 13 檔；8→9 章節首殺獎勵（已通過的章節寄到信箱）；9→10 道途天賦（dao.talents）；10→11 每日任務池、每週任務、活躍度寶箱、月曆簽到；11→12 飛升（state.ascension）；12→13 爐階 21～30、神品、天劫里程碑（ascension.bestFinalTier 等）；13→14 第 2 次飛升送神品（已飛升 2 次以上寄到信箱補發）；14→15 靈獸覺醒（beasts.owned.*.awakened）；15→16 存檔保護（state.backup）；16→17 鎮妖塔每日塔俸（dungeons.tower.sweepDate）；17→18 神品煉化（refine、materials.marrow；已飛升 15 次以上直接開放、贈禮寄到信箱）；18→19 魂契（beasts.pact）；19→20 數值尺度縮小（屬性 ÷1,000,000、靈石 ÷1,000）與信箱公告
     autoSaveIntervalMs: 10000, // 自動存檔間隔
+    // v19 → v20 遷移寄出的公告信（v1.6，PLAN.md 2.36；信箱的公告沒有附件，玩家按「已讀」標記）
+    scaleNotice: {
+      title: '公告：數值單位調整（1.6.0）',
+      desc: '本版把數字改成比較小的單位：攻擊、氣血、護體、傷害與妖獸氣血都縮小為原本的百萬分之一，靈石縮小為原本的千分之一，戰力跟著縮小（約為原本的一億分之一）。<b>這只是單位調整，你的實力沒有變</b>：關卡、天劫層數、法寶、靈獸、天賦與各種兌換比例都和之前相同；爐火符、仙玉、玄鐵、精魄、神髓的數量也不變。<br>本版改動：一、數值單位調整（如上），開局戰力約 11，之後從幾千、幾萬慢慢往上爬；二、信箱新增公告與已讀標記。',
+    },
     // v10 以前的三個固定每日任務（v10→v11 遷移時，「已完成但沒領」的照原本的獎勵自動發放）
     legacyDailyTasks: [
       { id: 'open', name: '開爐煉器', target: 30, reward: { eggs: 1, iron: 1 } },
@@ -19,7 +24,7 @@ const CONFIG = {
   },
 
   // ---------- 版本（路線圖 C4）：sw.js 的 VERSION 要一樣；發布新版時兩個一起改，玩家才會看到「有新版本」 ----------
-  app: { version: '1.5.0' },
+  app: { version: '1.6.1' },
 
   // ---------- 存檔保護（路線圖 C1，PLAN.md 2.26；backup.js） ----------
   //   自動備份：最多 slots 份（最舊的先刪），每 intervalMinutes 分鐘在線一份、每天第一次上線一份；存在 localStorage 的 autoKey
@@ -43,7 +48,11 @@ const CONFIG = {
   //   gold 靈石、keys 爐火符、stones 仙玉、iron 玄鐵、essence 靈獸精魄
   //   stats 角色、怪物、法寶的攻擊／氣血／護體（戰力跟著放大；會心率、身法等比例屬性不放大）
   //   靈獸蛋是道具（一顆孵一隻），不放大
-  scale: { gold: 1000, keys: 10, stones: 10, iron: 10, essence: 10, marrow: 10, stats: 10000000 }, // marrow：神髓（v1.1 V2）
+  // v1.6（2026-12-05 使用者決定，PLAN.md 2.36 方案 D）：數值尺度縮小，屬性 10,000,000 → 10、靈石 1,000 → 1（基準單位）；
+  //   其他貨幣不動。戰鬥公式除了取整數以外對縮放不變；舊存檔由 v19 → v20 遷移換算（見 legacyScale）
+  scale: { gold: 1, keys: 10, stones: 10, iron: 10, essence: 10, marrow: 10, stats: 10 }, // marrow：神髓（v1.1 V2）
+  // 存檔 v7～v19 使用的倍率（v6 → v7 遷移放大成這個倍率，v19 → v20 遷移再換算成目前的 scale；state.js 的 SAVE_MIGRATIONS）
+  legacyScale: { gold: 1000, keys: 10, stones: 10, iron: 10, essence: 10, marrow: 10, stats: 10000000 },
 
   // ---------- 新手初始資源 ----------
   newPlayer: {
@@ -113,7 +122,7 @@ const CONFIG = {
     ehpSurvive: 0.5,
     ehpHealSec: 5,
     alpha: { none: 0.5, sword: 0.35, spell: 0.4, body: 0.475 },
-    displayScale: { none: 2.7, sword: 3.81, spell: 3.13, body: 2.19 }, // 第 29 天中位數和 1.4.0 差：劍修 +1.3%／−2.2%、法修 −0.4%／+0.1%（α 0.4）、體修 −1.6%／+1.8%（2／4 小時）
+    displayScale: { none: 0.027, sword: 0.0381, spell: 0.0313, body: 0.0219 }, // v1.6：屬性倍率 10,000,000 → 10 後再 ÷100（開局戰力約 11，PLAN.md 2.36）。1.5.0 是 2.7／3.81／3.13／2.19：第 29 天中位數和 1.4.0 差：劍修 +1.3%／−2.2%、法修 −0.4%／+0.1%（α 0.4）、體修 −1.6%／+1.8%（2／4 小時）
   },
 
   // ---------- 試煉比較（v1.5，PLAN.md 2.35；beast-trial.js） ----------
@@ -602,6 +611,7 @@ const CONFIG = {
     bossSlowMs: 700, // 擊殺妖王時的慢動作長度（真實時間）
     bossSlowScale: 0.25, // 慢動作期間戰鬥時間的速度
     numberRollMs: 450, // 貨幣數字滾動的時間
+    hpBarMinPct: 1, // 氣血大於 0 時血條至少顯示的寬度（%；v1.6 護命保留的 1 點氣血也看得到）
     ceremonyMs: 2400, // 全螢幕演出（天劫、升爐、入道）的長度
     ceremonyFadeMs: 400, // 全螢幕演出淡出的時間
     tribulationDelayMs: 300, // 斬殺章節妖王後，天劫演出延後多久出現

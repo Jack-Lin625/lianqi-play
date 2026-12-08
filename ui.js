@@ -66,24 +66,64 @@ function shortStage(total) {
 
 // ---------- 數字格式 ----------
 
-/** 大數字縮寫：1.2K、3.4M、5.6B、7.8T、9.1Qa（千兆）、Qi（百京）… */
-function fmtNum(n) {
+/**
+ * 大數字縮寫：1.2K、3.4M、5.6B、7.8T、9.1Qa（千兆）、Qi（百京）…
+ * 持有量、獎勵、傷害等用無條件捨去（fmtNum）；價格、費用用無條件進位（fmtCost），
+ * 例如持有 99.2、費用 99.8 顯示「99 / 100」，不會兩個都顯示 99（v1.6 靈石有小數，PLAN.md 2.36 第 11 段）
+ * @param {number} n
+ * @param {'floor'|'ceil'} [mode]
+ */
+function fmtNumMode(n, mode = 'floor') {
   const units = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc'];
   const sign = n < 0 ? '-' : '';
+  // 無條件進位要先扣掉浮點誤差（例如 100.00000000000001 不能進位成 101）
+  const cut = mode === 'ceil' ? (x) => Math.ceil(x - 1e-9) : Math.floor;
   let v = Math.abs(n);
-  if (v < 1000) return sign + Math.floor(v);
+  if (v < 1000) {
+    const s = cut(v);
+    if (s < 1000) return sign + s;
+  }
   let i = 0;
   while (v >= 1000 && i < units.length - 1) {
     v /= 1000;
     i++;
   }
-  const text = v >= 100 ? Math.floor(v).toString() : (Math.floor(v * 10) / 10).toString();
-  return sign + text + units[i];
+  let text = v >= 100 ? cut(v) : cut(v * 10) / 10;
+  // 無條件進位後到 1000（例如 999.95K → 1000K）就換下一個單位
+  if (text >= 1000 && i < units.length - 1) {
+    text = 1;
+    i++;
+  }
+  return sign + text.toString() + units[i];
+}
+
+/** 持有量、獎勵、傷害：無條件捨去 */
+function fmtNum(n) {
+  return fmtNumMode(n, 'floor');
+}
+
+/** 價格、費用：無條件進位（差不到 1 時不會和持有量顯示成同一個數字） */
+function fmtCost(n) {
+  return fmtNumMode(n, 'ceil');
+}
+
+/** 氣血、傷害、回復量：大於 0 時至少顯示 1（v1.6 的數值有小數，例如護命保留的 1 點氣血是 0.000001） */
+function fmtAmt(n) {
+  return n > 0 && n < 1 ? '1' : fmtNum(n);
+}
+
+/** 血條寬度（%）：氣血大於 0 時至少 CONFIG.fx.hpBarMinPct */
+function hpBarPct(hp, maxHp) {
+  const pct = (hp / maxHp) * 100;
+  return hp > 0 ? Math.max(CONFIG.fx.hpBarMinPct, pct) : Math.max(0, pct);
 }
 
 /** 畫面上顯示的戰力數字：calcPower × 道途的顯示倍率（v1.5：第 29 天的數字和 1.4.0 差不多；不影響任何比較） */
 function fmtPower(power) {
-  return fmtNum(Math.round(power * getPowerDisplayScale()));
+  const v = power * getPowerDisplayScale();
+  // v1.6：數值尺度縮小後，開局的法寶單件戰力只有個位數，小於 10 時顯示到小數一位（避免顯示成 0）
+  if (Math.abs(v) < 10) return (Math.round(v * 10) / 10).toString();
+  return fmtNum(Math.round(v));
 }
 
 /** 依屬性種類格式化數值 */
@@ -194,14 +234,14 @@ function renderBattleFrame() {
   if (!hero || !battle) return;
   const enemy = battle.enemy;
 
-  $('#hero-hp-fill').style.width = (hero.hp / hero.maxHp) * 100 + '%';
-  $('#hero-hp-text').textContent = `${fmtNum(hero.hp)} / ${fmtNum(hero.maxHp)}`;
+  $('#hero-hp-fill').style.width = hpBarPct(hero.hp, hero.maxHp) + '%';
+  $('#hero-hp-text').textContent = `${fmtAmt(hero.hp)} / ${fmtAmt(hero.maxHp)}`;
   if (enemy.immortal) {
     $('#enemy-hp-fill').style.width = '100%';
     $('#enemy-hp-text').textContent = '∞';
   } else {
-    $('#enemy-hp-fill').style.width = (enemy.hp / enemy.maxHp) * 100 + '%';
-    $('#enemy-hp-text').textContent = `${fmtNum(enemy.hp)} / ${fmtNum(enemy.maxHp)}`;
+    $('#enemy-hp-fill').style.width = hpBarPct(enemy.hp, enemy.maxHp) + '%';
+    $('#enemy-hp-text').textContent = `${fmtAmt(enemy.hp)} / ${fmtAmt(enemy.maxHp)}`;
   }
   if (dungeonRun.active) setHTML($('#monster-progress'), getDungeonProgressText());
 
@@ -232,7 +272,7 @@ function getDungeonProgressText() {
   const damage = run.battle ? run.battle.totalDamage : 0;
   switch (run.type) {
     case 'gold': {
-      const gold = Math.round(damage * cfg.goldPerDamage * getDifficultyConfig('gold', run.difficulty).mult);
+      const gold = getGoldDungeonGold(damage, run.difficulty); // 和結算相同（dungeon.js）
       return `難度 ${run.difficulty}・傷害 ${fmtNum(damage)} → ${ri('gold')}${fmtNum(gold)}`;
     }
     case 'key':
@@ -299,10 +339,10 @@ function playAttackEvent(ev) {
   }
   replayAnim($(`#${target}-sprite`), 'hit');
   playSound(ev.crit ? 'crit' : attacker === 'hero' ? 'hit' : 'hurt');
-  if (ev.proc) spawnFloat(target, `<small>${ev.proc}</small>${fmtNum(ev.damage)}`, 'proc');
-  else if (ev.crit) spawnFloat(target, `<small>會心！</small>${fmtNum(ev.damage)}`, 'crit');
-  else spawnFloat(target, fmtNum(ev.damage), target === 'hero' ? 'down' : '');
-  if (ev.heal > 0) spawnFloat(attacker, '+' + fmtNum(ev.heal), 'heal');
+  if (ev.proc) spawnFloat(target, `<small>${ev.proc}</small>${fmtAmt(ev.damage)}`, 'proc');
+  else if (ev.crit) spawnFloat(target, `<small>會心！</small>${fmtAmt(ev.damage)}`, 'crit');
+  else spawnFloat(target, fmtAmt(ev.damage), target === 'hero' ? 'down' : '');
+  if (ev.heal > 0) spawnFloat(attacker, '+' + fmtAmt(ev.heal), 'heal');
 }
 
 /**
@@ -839,7 +879,7 @@ function playSkillEvent(ev) {
     replayAnim($(`#${ev.side}-sprite`), 'lunge');
     replayAnim($(`#${target}-sprite`), 'hit');
     const label = `${ev.recast ? '再施放・' : ''}${ev.name}${ev.crit ? '・會心' : ''}`;
-    spawnFloat(target, `<small>${label}</small>${fmtNum(ev.damage)}`, ev.crit ? 'crit' : 'skill');
+    spawnFloat(target, `<small>${label}</small>${fmtAmt(ev.damage)}`, ev.crit ? 'crit' : 'skill');
     playSound('skill');
   } else {
     spawnFloat(ev.side, `<small>${ev.name}</small>減傷`, 'shield');
@@ -870,7 +910,7 @@ function playPetEvent(ev) {
   const pet = document.querySelector(`#pets .pet-${ev.index}`);
   if (pet) replayAnim(pet, 'pounce');
   replayAnim($('#enemy-sprite'), 'hit');
-  spawnFloat('enemy', `<small>${ev.opener ? '先手・' : ''}${ev.name}</small>${fmtNum(ev.damage)}`, 'pet'); // 先手：靈獸覺醒（B3）
+  spawnFloat('enemy', `<small>${ev.opener ? '先手・' : ''}${ev.name}</small>${fmtAmt(ev.damage)}`, 'pet'); // 先手：靈獸覺醒（B3）
   playSound('hit');
 }
 
@@ -885,10 +925,10 @@ function playProcEvent(ev) {
   const target = ev.side === 'hero' ? 'enemy' : 'hero';
   if (ev.damage) {
     replayAnim($(`#${target}-sprite`), 'hit');
-    spawnFloat(target, `<small>${ev.name}</small>${fmtNum(ev.damage)}`, 'proc');
+    spawnFloat(target, `<small>${ev.name}</small>${fmtAmt(ev.damage)}`, 'proc');
     if (ev.kind === 'thunder') replayAnim($('#battle-area'), 'thunder-flash');
   } else if (ev.heal) {
-    spawnFloat(ev.side, `<small>${ev.name}</small>+${fmtNum(ev.heal)}`, 'heal');
+    spawnFloat(ev.side, `<small>${ev.name}</small>+${fmtAmt(ev.heal)}`, 'heal');
   } else {
     spawnFloat(ev.side, `<small>${ev.name}</small>`, 'proc');
   }

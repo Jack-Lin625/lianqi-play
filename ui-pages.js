@@ -149,8 +149,8 @@ function renderCodex(force = false) {
     ? ''
     : !isCodexExchangeOpen()
       ? `<div class="card cx-ex-card"><div class="sub-title">${icon('stones')}圖鑑兌換</div><div class="queue-hint">第 ${ex.minAscensions} 次飛升後，可以用仙玉兌換已經開不到的境界外觀（只記錄圖鑑，不會得到法寶）。</div></div>`
-      : `<div class="card cx-ex-card"><div class="sub-title">${icon('stones')}圖鑑兌換<small class="daily-reset">每種 ${ri('stones')}${fmtNum(ex.price)}</small></div>
-        <div class="queue-hint">${exList.length ? `可兌換 <b>${exList.length}</b> 種（已經開不到的境界外觀），全部需要 ${ri('stones')}${fmtNum(ex.price * exList.length)}；目前仙玉 ${fmtNum(state.upgradeStones)}。點下方「可兌換」的格子兌換。` : '目前沒有可以兌換的外觀。'}只記錄圖鑑、不會得到法寶；之後開爐開到同一件時，會改記實際品階。</div></div>`;
+      : `<div class="card cx-ex-card"><div class="sub-title">${icon('stones')}圖鑑兌換<small class="daily-reset">每種 ${ri('stones')}${fmtCost(ex.price)}</small></div>
+        <div class="queue-hint">${exList.length ? `可兌換 <b>${exList.length}</b> 種（已經開不到的境界外觀），全部需要 ${ri('stones')}${fmtCost(ex.price * exList.length)}；目前仙玉 ${fmtNum(state.upgradeStones)}。點下方「可兌換」的格子兌換。` : '目前沒有可以兌換的外觀。'}只記錄圖鑑、不會得到法寶；之後開爐開到同一件時，會改記實際品階。</div></div>`;
   const milestones = CONFIG.gear.codexMilestones
     .map((m, i) => {
       const done = state.codex.claimed.includes(i);
@@ -234,7 +234,7 @@ function openCodexExchangeConfirm(id) {
     <div class="modal-title">${icon('book')}圖鑑兌換</div>
     <div class="awaken-rows">
       <div><span>外觀</span><b>${e.realmName}・${CONFIG.slots[e.slot].name}・${e.name}</b></div>
-      <div><span>消耗</span><b>${ri('stones')}仙玉 ${fmtNum(price)}（目前 ${fmtNum(state.upgradeStones)}）</b></div>
+      <div><span>消耗</span><b>${ri('stones')}仙玉 ${fmtCost(price)}（目前 ${fmtNum(state.upgradeStones)}）</b></div>
       <div><span>${e.realmName}全收集</span><b>${after ? `兌換後還差 ${after} 種` : '兌換後收集齊！'}</b></div>
     </div>
     <div class="awaken-cost">只記錄圖鑑，不會得到法寶。</div>
@@ -275,7 +275,7 @@ function renderMarket(force = false) {
         <span class="shop-icon">${icon(e.icon)}</span>
         <div class="shop-name">${e.name}</div>
         ${e.reward.loot ? `<button class="odds-link" data-act="odds" data-arg="${e.reward.loot}">查看機率</button>` : ''}
-        <button class="shop-buy" data-act="buy" data-arg="${i}" ${slot.bought || lack ? 'disabled' : ''}>${slot.bought ? '已售出' : `${ri('gold')}${fmtNum(price)}`}</button>
+        <button class="shop-buy" data-act="buy" data-arg="${i}" ${slot.bought || lack ? 'disabled' : ''}>${slot.bought ? '已售出' : `${ri('gold')}${fmtCost(price)}`}</button>
       </div>`;
     })
     .join('');
@@ -291,7 +291,7 @@ function renderMarket(force = false) {
     buy: async (i) => {
       const slot = state.shop.market.items[Number(i)];
       const e = getMarketEntry(slot.id);
-      if (e.reward.loot && !(await confirmPurchase({ title: e.name, priceHTML: `${ri('gold')}${fmtNum(getMarketPrice(e))}`, reward: e.reward }))) return;
+      if (e.reward.loot && !(await confirmPurchase({ title: e.name, priceHTML: `${ri('gold')}${fmtCost(getMarketPrice(e))}`, reward: e.reward }))) return;
       const res = buyMarketItem(Number(i));
       if (!res.ok) return toast(res.error);
       if (res.got.items.length || res.got.rolled.length) showPurchaseResult(res.got, { title: e.name });

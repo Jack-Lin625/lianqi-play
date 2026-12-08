@@ -39,7 +39,7 @@ function renderEnhance(force = false) {
         const lackGold = state.gold < cost.gold;
         const lackIron = state.materials.iron < cost.iron;
         right = `<div class="enh-cost">
-            <span class="${lackGold ? 'lack' : ''}">${ri('gold')}${fmtNum(cost.gold)}</span>
+            <span class="${lackGold ? 'lack' : ''}">${ri('gold')}${fmtCost(cost.gold)}</span>
             ${cost.iron ? `<span class="${lackIron ? 'lack' : ''}">${ri('iron')}${cost.iron}</span>` : ''}
             <span class="enh-rate ${cost.rate < 1 ? 'risky' : ''}">成功率 ${Math.round(cost.rate * 100)}%</span>
           </div>

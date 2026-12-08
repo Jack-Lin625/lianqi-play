@@ -313,11 +313,13 @@ async function init() {
   checkDailyReset();
   initStage();
   renderAll();
-  showNextQueuedModal(); // 閉關收益、今日福利、上次沒處理完的法寶
-  showLoadResultNotice(); // 主存檔讀不出來、從自動備份還原時的說明
+  const locked = isSaveLocked(); // 主存檔比目前遊戲新：只顯示更新提示（state.js 的 loadGame）
+  if (!locked) showNextQueuedModal(); // 閉關收益、今日福利、上次沒處理完的法寶
+  showLoadResultNotice(); // 主存檔讀不出來、從自動備份還原、比目前遊戲新時的說明
   renderExportReminder(); // 太久沒匯出存檔的提醒（第一次飛升後）
   if (isStandaloneApp()) requestPersist(); // 從主畫面開啟（PWA）時請瀏覽器保留資料
   registerServiceWorker(); // 離線快取與新版本提示（pwa.js、sw.js）
+  if (locked) return; // 存檔鎖定：不顯示引導、不啟動戰鬥迴圈與每秒檢查，等玩家重新整理
   // 新玩家顯示引導（有視窗時等視窗關閉後再顯示，見 ui-welfare.js）；舊存檔直接視為看過開場引導
   if (getBestStage() === 0 && !isModalOpen()) showTutorial('welcome');
   else if (!isTutorialSeen('welcome')) state.tutorial.seen.push('welcome');

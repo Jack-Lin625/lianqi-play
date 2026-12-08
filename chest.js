@@ -324,10 +324,10 @@ function getChestUpgradeCost(level = state.chestLevel) {
   const to = level + 1;
   const gold =
     to <= c.maxLevel
-      ? c.upgradeBaseCost * Math.pow(c.upgradeCostGrowth, level - 1)
-      : c.upgradeBaseCost * Math.pow(c.upgradeCostGrowth, c.maxLevel - 2) * Math.pow(c.upgradeCostGrowthBeyond, to - c.maxLevel);
+      ? toLegacyGold(c.upgradeBaseCost) * Math.pow(c.upgradeCostGrowth, level - 1)
+      : toLegacyGold(c.upgradeBaseCost) * Math.pow(c.upgradeCostGrowth, c.maxLevel - 2) * Math.pow(c.upgradeCostGrowthBeyond, to - c.maxLevel);
   return {
-    gold: Math.round(gold),
+    gold: fromLegacyGold(gold), // gold 是 1.5.0 的單位（scale.js 的 toLegacyGold）
     stones: c.upgradeStoneReq[to] || 0,
     ironPerSegment: (c.upgradeIronBeyond && c.upgradeIronBeyond[to]) || 0,
   };
@@ -344,7 +344,7 @@ function getChestSegmentCount() {
 function getChestSegmentCost(seg = state.chestProgress, level = state.chestLevel) {
   const cost = getChestUpgradeCost(level);
   if (!cost || seg >= getChestSegmentCount()) return null;
-  return Math.round(cost.gold * CONFIG.chest.upgradeSegments[seg]);
+  return fromLegacyGold(legacyGoldInt(cost.gold) * CONFIG.chest.upgradeSegments[seg]);
 }
 
 /** 某一格另外要的玄鐵（21 階以上；20 階以下或已滿級回傳 0） */

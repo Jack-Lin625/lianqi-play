@@ -206,13 +206,45 @@ async function onRestoreAutoBackup(i) {
   toast(`${ri('check')} 已還原 ${when} 的存檔`);
 }
 
-/** 載入時的讀檔結果說明（主存檔壞掉時） */
+/** 載入時的讀檔結果說明（主存檔壞掉、或比目前遊戲新時） */
 function showLoadResultNotice() {
   const r = loadResult;
-  if (r.status === 'recovered') {
+  if (r.status === 'newer') {
+    showSaveTooNewNotice(r.version || 0);
+  } else if (r.status === 'recovered') {
     showNotice(`主存檔讀取失敗，已經從 <b>${new Date(r.backupAt || 0).toLocaleString()}</b> 的自動備份還原。<br>讀不出來的原始內容另外保存在瀏覽器裡（不會被覆蓋）。`);
   } else if (r.status === 'lost') {
     showNotice('主存檔讀取失敗，也沒有可用的自動備份，所以從頭開始。<br>讀不出來的原始內容另外保存在瀏覽器裡；如果你有下載過存檔檔案，可以到「設定 → 存檔」匯入。');
+  }
+}
+
+/** 主存檔比目前遊戲新：不能關掉的提示，只能重新整理（這次開啟不會存檔，存檔原封不動） */
+function showSaveTooNewNotice(version) {
+  const root = $('#confirm-root');
+  root.innerHTML = `<div class="modal-overlay confirm-overlay"><div class="modal">
+    <div class="confirm-text">你的存檔來自較新的版本（存檔 v${version}），這裡的遊戲比較舊（只能讀到 v${CONFIG.save.version}）。<br>存檔沒有被修改，這次開啟也不會存檔。<br>請連上網路後重新整理；從主畫面開啟的，請關掉遊戲再開一次。<br>一直卡在這裡的話，可以先匯出存檔保存。</div>
+    <div id="notice-export-box"></div>
+    <div class="modal-buttons"><button class="btn-secondary" id="notice-export">匯出存檔</button><button class="btn-equip" id="notice-reload">重新整理</button></div>
+  </div></div>`;
+  $('#notice-reload').addEventListener('click', () => location.reload());
+  $('#notice-export').addEventListener('click', onExportLockedSave);
+}
+
+/** 存檔鎖定時的匯出：下載主存檔原文；瀏覽器擋下載（或讀不到）時，改把文字顯示出來讓玩家複製 */
+function onExportLockedSave() {
+  const res = exportRawMainSave();
+  const box = $('#notice-export-box');
+  if (res.ok) {
+    box.innerHTML = '';
+    toast(`${ri('check')} 已下載 ${getSaveFileName()}`);
+  } else if (res.text) {
+    box.innerHTML = '<div class="confirm-text">這裡不能下載檔案，存檔文字在下方，請全選複製後自己保存：</div><textarea id="notice-export-text" class="save-text" rows="4" readonly></textarea>';
+    const ta = $textarea('#notice-export-text');
+    ta.value = res.text;
+    ta.focus();
+    ta.select();
+  } else {
+    box.innerHTML = '<div class="confirm-text">讀不到瀏覽器裡的存檔（可能是私密瀏覽），沒有東西可以匯出。</div>';
   }
 }
 

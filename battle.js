@@ -14,7 +14,7 @@
  * @returns {Fighter}
  */
 function createFighter(stats, info = {}) {
-  const maxHp = Math.max(1, Math.round(stats.hp));
+  const maxHp = roundStatAmt(stats.hp, true);
   return {
     ...info,
     atk: stats.atk,
@@ -63,11 +63,11 @@ function getMechanicId(fighter) {
  */
 function reduceSkillDamage(target, damage, force = false) {
   const g = target.gearFx;
-  if (g && g.skillTakenReduce) damage = Math.max(1, Math.round(damage * (1 - g.skillTakenReduce))); // 道冠 +12
+  if (g && g.skillTakenReduce) damage = roundStatAmt(damage * (1 - g.skillTakenReduce), true); // 道冠 +12
   const guard = getPetBuff(target, 'dmgTaken');
-  if (guard) damage = Math.max(1, Math.round(damage * (1 - guard))); // 玄龜 4 星
+  if (guard) damage = roundStatAmt(damage * (1 - guard), true); // 玄龜 4 星
   if (target.shieldLeft > 0 && (force || target.shieldBlocksSkills)) {
-    return Math.max(1, Math.round(damage * (1 - target.shieldReduction)));
+    return roundStatAmt(damage * (1 - target.shieldReduction), true);
   }
   return damage;
 }
@@ -133,7 +133,7 @@ function applyDefense(attacker, target, power, def) {
 function calcSkillDamage(attacker, target, mult, pierceDef = 0) {
   const power = getFighterAtk(attacker) * mult;
   const def = target.def * (1 - pierceDef);
-  return Math.max(1, Math.round(applyDefense(attacker, target, power, def)));
+  return roundStatAmt(applyDefense(attacker, target, power, def), true);
 }
 
 /**
@@ -187,19 +187,20 @@ function rollAttack(attacker, defender, forceCrit = false) {
   if (crit && attacker.gearFx && attacker.gearFx.critExtra) dmg *= 1 + attacker.gearFx.critExtra;
   // 石膚：主角對它的會心傷害再乘上倍率
   if (crit && defender.mechanic && defender.mechanic.critTakenMult) dmg *= defender.mechanic.critTakenMult;
-  return { damage: Math.max(1, Math.round(dmg)), crit, dodged: false };
+  return { damage: roundStatAmt(dmg, true), crit, dodged: false };
 }
 
 /**
  * 護命（飛升天賦玄體）：主角氣血歸零時，有機率保留 1 點氣血，每場戰鬥一次。
- * 每個「主角氣血 ≤ 0 → 輸」的判定前呼叫；保住時回傳 true（主角氣血變成 1）
+ * 每個「主角氣血 ≤ 0 → 輸」的判定前呼叫；保住時回傳 true（主角氣血變成 1 點）
+ * v1.6：「1 點」是 1.5.0 的 1 點 = 取整格點的 1 格（1／1,000,000，scale.js 的 roundStatAmt），不是現在單位的 1
  */
 function tryHeroSurvive(battle) {
   const hero = battle.hero;
   if (hero.hp > 0 || battle.surviveUsed || !(hero.surviveChance > 0)) return false;
   battle.surviveUsed = true;
   if (Math.random() >= hero.surviveChance) return false;
-  hero.hp = 1;
+  hero.hp = roundStatAmt(0, true); // 1.5.0 的 1 點氣血（格點最少 1 格）
   emitProc(battle, 'hero', { name: '護命！', type: 'survive' }, { survive: true });
   return true;
 }
@@ -229,32 +230,32 @@ function performAttack(battle, attacker, defender, side, isEcho = false) {
   if (!hit.dodged) {
     for (const e of atkEffects) {
       if (e.type === 'execute' && !immortal && defender.hp / defender.maxHp < e.threshold) {
-        hit.damage = Math.round(hit.damage * (1 + e.bonus));
+        hit.damage = roundStatAmt(hit.damage * (1 + e.bonus));
         hit.proc = e.name;
       }
     }
   }
 
   // 誅魔（飛升天賦）：對主線 Boss 的一般攻擊傷害 ×倍率
-  if (!hit.dodged && getDmgTakenMult(defender) !== 1) hit.damage = Math.max(1, Math.round(hit.damage * getDmgTakenMult(defender)));
+  if (!hit.dodged && getDmgTakenMult(defender) !== 1) hit.damage = roundStatAmt(hit.damage * getDmgTakenMult(defender), true);
 
   // 道袍 +12、玄甲雷鳴羈絆：受到的一般攻擊減少；玄龜 4 星：短暫減傷
   if (!hit.dodged && defender.gearFx && defender.gearFx.attackTakenReduce) {
-    hit.damage = Math.max(1, Math.round(hit.damage * (1 - defender.gearFx.attackTakenReduce)));
+    hit.damage = roundStatAmt(hit.damage * (1 - defender.gearFx.attackTakenReduce), true);
   }
   if (!hit.dodged && getPetBuff(defender, 'dmgTaken')) {
-    hit.damage = Math.max(1, Math.round(hit.damage * (1 - getPetBuff(defender, 'dmgTaken'))));
+    hit.damage = roundStatAmt(hit.damage * (1 - getPetBuff(defender, 'dmgTaken')), true);
   }
   // 減傷（例如體修「金剛不壞」）；天劫的妖獸穿透一部分（shieldPierce，v1.2）
   if (!hit.dodged && defender.shieldLeft > 0) {
-    hit.damage = Math.max(1, Math.round(hit.damage * (1 - defender.shieldReduction * (1 - (attacker.shieldPierce || 0)))));
+    hit.damage = roundStatAmt(hit.damage * (1 - defender.shieldReduction * (1 - (attacker.shieldPierce || 0))), true);
     hit.shielded = true;
   }
   // 仙品護身：機率大幅減傷
   if (!hit.dodged) {
     for (const e of defEffects) {
       if (e.type === 'guard' && Math.random() < e.chance) {
-        hit.damage = Math.max(1, Math.round(hit.damage * (1 - e.reduction)));
+        hit.damage = roundStatAmt(hit.damage * (1 - e.reduction), true);
         emitProc(battle, side === 'hero' ? 'enemy' : 'hero', e, { guarded: true });
         break;
       }
@@ -274,13 +275,13 @@ function performAttack(battle, attacker, defender, side, isEcho = false) {
   const lifesteal = attacker.lifesteal;
   if (hit.damage > 0 && lifesteal > 0 && !noLifesteal) {
     const before = attacker.hp;
-    attacker.hp = Math.min(attacker.maxHp, attacker.hp + Math.round(hit.damage * lifesteal));
+    attacker.hp = Math.min(attacker.maxHp, attacker.hp + roundStatAmt(hit.damage * lifesteal));
     heal = attacker.hp - before;
   }
   // 天賦「劍氣護體」：一般攻擊會心時回復最大氣血的一定比例（不是吸血，屍毒下也有效）
   if (at.critHealPct && hit.crit && !hit.dodged && attacker.hp > 0) {
     const before = attacker.hp;
-    attacker.hp = Math.min(attacker.maxHp, attacker.hp + Math.round(attacker.maxHp * at.critHealPct));
+    attacker.hp = Math.min(attacker.maxHp, attacker.hp + roundStatAmt(attacker.maxHp * at.critHealPct));
     heal += attacker.hp - before;
   }
 
@@ -291,7 +292,7 @@ function performAttack(battle, attacker, defender, side, isEcho = false) {
   // 天賦「金鐘罩」：護體期間把受到的傷害（減傷後）反彈給攻擊者（算技能類傷害，會被鬼甲減傷）
   const dft = defender.talent || {};
   if (dft.reflectPct && defender.shieldLeft > 0 && !hit.dodged && hit.damage > 0) {
-    const reflect = reduceSkillDamage(attacker, Math.max(1, Math.round(hit.damage * dft.reflectPct * getDmgTakenMult(attacker)))); // 反彈給主線 Boss 也算誅魔
+    const reflect = reduceSkillDamage(attacker, roundStatAmt(hit.damage * dft.reflectPct * getDmgTakenMult(attacker), true)); // 反彈給主線 Boss 也算誅魔
     const immortalAtk = side === 'enemy' && battle.immortalEnemy;
     if (!immortalAtk) attacker.hp = Math.max(0, attacker.hp - reflect);
     if (side === 'enemy') battle.totalDamage += reflect;
@@ -301,7 +302,7 @@ function performAttack(battle, attacker, defender, side, isEcho = false) {
   // 反噬：主角的一般攻擊會心時，自己受到反彈（每次有上限）
   const mech = side === 'hero' ? defender.mechanic : null;
   if (mech && mech.id === 'backlash' && hit.crit && !hit.dodged) {
-    const reflect = Math.max(1, Math.round(Math.min(hit.damage * mech.reflectPct, attacker.maxHp * mech.reflectCapPct)));
+    const reflect = roundStatAmt(Math.min(hit.damage * mech.reflectPct, attacker.maxHp * mech.reflectCapPct), true);
     attacker.hp = Math.max(0, attacker.hp - reflect);
     attacker.lastHit = 'backlash';
     if (battle.onEvent) battle.onEvent({ type: 'mech', id: mech.id, name: mech.name, damage: reflect });
@@ -312,13 +313,13 @@ function performAttack(battle, attacker, defender, side, isEcho = false) {
   for (const e of atkEffects) {
     if (defender.hp <= 0) break;
     if (e.type === 'thunder' && Math.random() < e.chance) {
-      const damage = reduceSkillDamage(defender, Math.max(1, Math.round(calcSkillDamage(attacker, defender, e.mult) * getDmgTakenMult(defender)))); // 誅魔
+      const damage = reduceSkillDamage(defender, roundStatAmt(calcSkillDamage(attacker, defender, e.mult) * getDmgTakenMult(defender), true)); // 誅魔
       if (!immortal) defender.hp = Math.max(0, defender.hp - damage);
       if (side === 'hero') battle.totalDamage += damage;
       emitProc(battle, side, e, { damage });
     } else if (e.type === 'heal' && Math.random() < e.chance) {
       const before = attacker.hp;
-      attacker.hp = Math.min(attacker.maxHp, attacker.hp + Math.round(attacker.maxHp * e.pct));
+      attacker.hp = Math.min(attacker.maxHp, attacker.hp + roundStatAmt(attacker.maxHp * e.pct));
       emitProc(battle, side, e, { heal: attacker.hp - before });
     } else if (e.type === 'echo' && !isEcho && Math.random() < e.chance) {
       emitProc(battle, side, e, {});
@@ -375,7 +376,7 @@ function castDamageSkill(battle, caster, target, side, sk, recast = false) {
   }
   if (sk.executeBelow && target.hp < target.maxHp * sk.executeBelow) damage *= sk.executeMult;
   damage *= getDmgTakenMult(target); // 誅魔
-  damage = Math.max(1, Math.round(damage));
+  damage = roundStatAmt(damage, true);
   if (!sk.pierceShield) damage = reduceSkillDamage(target, damage);
   const immortal = side === 'hero' && battle.immortalEnemy;
   if (!immortal) target.hp = Math.max(0, target.hp - damage);
@@ -413,7 +414,7 @@ function petStrike(battle, owner, target, side, pet, index, echo = false, opener
   if (owner.gearFx && owner.gearFx.petDmgPct) mult += owner.gearFx.petDmgPct; // 玉佩 +12、狐火燎原羈絆
   if (e.bossDmgPct && target.isBoss) mult += e.bossDmgPct; // 赤焰鳥 4 星
   mult *= getDmgTakenMult(target); // 誅魔
-  if (mult !== 1) raw = Math.round(raw * mult);
+  if (mult !== 1) raw = roundStatAmt(raw * mult);
   const damage = reduceSkillDamage(target, raw);
   if (!immortal) target.hp = Math.max(0, target.hp - damage);
   if (side === 'hero') battle.totalDamage += damage;
@@ -426,7 +427,7 @@ function petStrike(battle, owner, target, side, pet, index, echo = false, opener
   let heal = 0;
   if (e.healPct && owner.hp > 0) {
     const before = owner.hp;
-    owner.hp = Math.min(owner.maxHp, owner.hp + Math.round(owner.maxHp * e.healPct));
+    owner.hp = Math.min(owner.maxHp, owner.hp + roundStatAmt(owner.maxHp * e.healPct));
     heal = owner.hp - before;
   }
   if (battle.onEvent) battle.onEvent({ type: 'pet', side, index, key: pet.key, name: pet.name, damage, echo, heal, opener });
@@ -522,12 +523,12 @@ function updateBossMechanic(battle, dt) {
         // 仙品護身：機率大幅減傷
         for (const e of hero.effects || []) {
           if (e.type === 'guard' && Math.random() < e.chance) {
-            damage = Math.max(1, Math.round(damage * (1 - e.reduction)));
+            damage = roundStatAmt(damage * (1 - e.reduction), true);
             emitProc(battle, 'hero', e, { guarded: true });
             break;
           }
         }
-        damage = Math.max(1, Math.min(damage, Math.round(hero.maxHp * m.capPct))); // 單次上限（減傷後）
+        damage = roundStatAmt(Math.min(damage, hero.maxHp * m.capPct), true); // damage 已在格點上，等於 1.5.0 的 max(1, min(damage, round(上限))) // 單次上限（減傷後）
         hero.hp = Math.max(0, hero.hp - damage);
         hero.lastHit = 'thunder';
         battle.mech.thunderHits.push(damage / hero.maxHp);

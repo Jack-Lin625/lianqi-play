@@ -19,7 +19,7 @@ function renderChest() {
   } else {
     btn.classList.remove('stop');
     btn.disabled = effective <= 0 || pending || chestRevealing;
-    let sub = effective > 0 ? `消耗 ${ri('keys')}×${fmtNum(getOpenKeyCost(effective))}` : '爐火符不足';
+    let sub = effective > 0 ? `消耗 ${ri('keys')}×${fmtCost(getOpenKeyCost(effective))}` : '爐火符不足';
     if (pending) sub = '請先處理新法寶';
     btn.innerHTML = `開 爐<span class="btn-sub">${sub}</span>`;
   }
@@ -53,7 +53,7 @@ function showBatchMenu() {
       const early = ok && t.monthCard && !isCondMet(t.cond); // 靠月卡提早解鎖
       const cost = getOpenKeyCost(t.count);
       const note = ok
-        ? `${ri('keys')}${fmtNum(cost)}${early ? '<span class="tier-month">月卡提早解鎖</span>' : ''}`
+        ? `${ri('keys')}${fmtCost(cost)}${early ? '<span class="tier-month">月卡提早解鎖</span>' : ''}`
         : `${ri('lock')}${getCondText(t.cond)}${t.monthCard ? `<span class="tier-month">月卡：${getCondText(t.monthCard)}${monthActive ? '' : '（需月卡）'}</span>` : ''}`;
       return `<button class="tier-row ${ok ? '' : 'locked'} ${state.multiplier === t.count ? 'active' : ''}" data-count="${t.count}" ${ok ? '' : 'disabled'}>
         <b>×${t.count}</b><span class="tier-note">${note}</span></button>`;
@@ -62,7 +62,7 @@ function showBatchMenu() {
   const modal = openModal(
     `<div class="modal-title">一次開爐件數</div>
      <div class="tier-list">${rows}</div>
-     <div class="queue-hint">每件消耗 ${ri('keys')}${fmtNum(CONFIG.chest.keysPerItem)}；爐火符不足時自動改用付得起的最大件數</div>
+     <div class="queue-hint">每件消耗 ${ri('keys')}${fmtCost(CONFIG.chest.keysPerItem)}；爐火符不足時自動改用付得起的最大件數</div>
      <div class="modal-buttons"><button class="btn-close">關閉</button></div>`,
     { closeOnOverlay: true }
   );
@@ -128,15 +128,15 @@ function renderUpgradeCost() {
   if (!isChestProgressFull()) {
     const gold = getChestSegmentCost();
     html += `<div class="seg-info">強化 ${state.chestProgress} / ${n} 格，填滿後才能升階</div>`;
-    html += `<span class="cost-item ${state.gold < gold ? 'lack' : ''}">${ri('gold')} ${fmtNum(state.gold)} / ${fmtNum(gold)}</span>`;
+    html += `<span class="cost-item ${state.gold < gold ? 'lack' : ''}">${ri('gold')} ${fmtNum(state.gold)} / ${fmtCost(gold)}</span>`;
     const iron = getChestSegmentIron();
-    if (iron > 0) html += `<span class="cost-item ${state.materials.iron < iron ? 'lack' : ''}">${ri('iron')} ${fmtNum(state.materials.iron)} / ${fmtNum(iron)}</span>`;
+    if (iron > 0) html += `<span class="cost-item ${state.materials.iron < iron ? 'lack' : ''}">${ri('iron')} ${fmtNum(state.materials.iron)} / ${fmtCost(iron)}</span>`;
     setHTML(btn, `強 化<span class="btn-sub">第 ${state.chestProgress + 1} 格</span>`);
     btn.disabled = !canFillChestSegment();
   } else {
     html += `<div class="seg-info">強化條已滿，可以升階！</div>`;
     if (cost.stones > 0) {
-      html += `<span class="cost-item ${state.upgradeStones < cost.stones ? 'lack' : ''}">${ri('stones')} ${fmtNum(state.upgradeStones)} / ${fmtNum(cost.stones)}</span>`;
+      html += `<span class="cost-item ${state.upgradeStones < cost.stones ? 'lack' : ''}">${ri('stones')} ${fmtNum(state.upgradeStones)} / ${fmtCost(cost.stones)}</span>`;
     }
     setHTML(btn, `升 階<span class="btn-sub">${toCN(state.chestLevel)}階 → ${toCN(state.chestLevel + 1)}階</span>`);
     btn.disabled = !canUpgradeChest();

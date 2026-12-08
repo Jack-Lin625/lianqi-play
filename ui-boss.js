@@ -73,12 +73,12 @@ function playMechEvent(ev) {
         playSound('dodge');
       } else {
         replayAnim($('#hero-sprite'), 'hit');
-        spawnFloat('hero', `<small>${ev.name}</small>${fmtNum(ev.damage)}`, 'down');
+        spawnFloat('hero', `<small>${ev.name}</small>${fmtAmt(ev.damage)}`, 'down');
         playSound('thunder');
       }
       break;
     case 'backlash':
-      spawnFloat('hero', `<small>${ev.name}</small>${fmtNum(ev.damage)}`, 'down');
+      spawnFloat('hero', `<small>${ev.name}</small>${fmtAmt(ev.damage)}`, 'down');
       break;
     case 'enrage': {
       const m = CONFIG.bossMechanics.find((x) => x && x.id === 'enrage');

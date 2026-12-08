@@ -144,6 +144,60 @@ function isPlainObject(v) {
   return v !== null && typeof v === 'object' && !Array.isArray(v);
 }
 
+/** 存檔字串裡保留的 HTML：只有遊戲自己寫進信件的這三個（例如 v1.6 公告） */
+const SAVE_HTML_ALLOWED = /(<b>|<\/b>|<br>)/;
+/**
+ * 其他要換掉的字元換成全形（遊戲自己的字串不會用到這些字元；v1～v19 範例存檔都沒有）：
+ *   < >       組成 HTML 標籤
+ *   " ' `     跳出屬性的引號
+ *   &         HTML 字元參照（例如 &#106;avascript:、&lt;），以後若有 href／src 放存檔字串也不會被組出網址
+ *   ( )       CSS 的 url()、attr() 等：style="width:${...}%" 放的存檔數字若被改成字串，不能夾帶 url() 對外連線
+ * 用字碼寫：這些字只會出現在被改過的存檔裡，不收進裁切字型（npm run fonts），顯示時用系統字型
+ * （全形字 = 半形字碼 + 0xFEE0）
+ */
+const SAVE_UNSAFE_CHARS = '<>"\'`&()';
+/** @type {Record<string, string>} */
+const SAVE_HTML_FULLWIDTH = Object.fromEntries([...SAVE_UNSAFE_CHARS].map((c) => [c, String.fromCharCode(c.charCodeAt(0) + 0xfee0)]));
+const SAVE_UNSAFE_RE = /[<>"'`&()]/g;
+
+/** 不能當成物件 key 的名稱：會改到物件的原型（prototype pollution），讀檔、匯入時直接丟掉 */
+const SAVE_FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+/** 清理一個存檔字串：保留 <b>、</b>、<br>，其他的 < > " ' ` & ( ) 換成全形 */
+function cleanSaveString(s) {
+  return s
+    .split(SAVE_HTML_ALLOWED)
+    .map((part, i) => (i % 2 ? part : part.replace(SAVE_UNSAFE_RE, (c) => SAVE_HTML_FULLWIDTH[c])))
+    .join('');
+}
+
+/**
+ * 清理整份存檔裡的字串（值與物件的 key）：存檔的字串會直接放進畫面的 innerHTML，
+ * 匯入或讀到的存檔可能被改過（例如別人分享的存檔檔案），所以讀檔、匯入時先清理（PLAN.md 2.38）
+ * @template T
+ * @param {T} data
+ * @returns {T}
+ */
+function sanitizeSaveStrings(data) {
+  /** @param {any} v */
+  const walk = (v) => {
+    if (typeof v === 'string') return cleanSaveString(v);
+    if (Array.isArray(v)) return v.map(walk);
+    if (isPlainObject(v)) {
+      /** @type {Record<string, any>} */
+      const out = {};
+      for (const [k, x] of Object.entries(v)) {
+        const key = cleanSaveString(k);
+        if (SAVE_FORBIDDEN_KEYS.has(key)) continue; // __proto__ 等：丟掉，不要指定到 out 上
+        out[key] = walk(x);
+      }
+      return out;
+    }
+    return v;
+  };
+  return walk(data);
+}
+
 /**
  * 用預設值補上舊存檔缺少的欄位（遞迴）。
  * 只補「缺少」的欄位，不覆蓋已存在的值。
@@ -233,7 +287,8 @@ const SAVE_MIGRATIONS = {
   // v6 → v7：數值放大。持有的貨幣、材料、待領的閉關收益、在線收益紀錄、掃蕩紀錄、上古妖王最高傷害、
   //   法寶的攻擊／氣血／護體、信件附的獎勵，全部乘上 CONFIG.scale 的倍率（與遊戲中的獎勵、花費同倍率）
   7: (data) => {
-    const sc = CONFIG.scale;
+    // v1.6：用 v7～v19 當時的倍率（CONFIG.legacyScale），之後由 v19 → v20 換算成目前的 CONFIG.scale
+    const sc = CONFIG.legacyScale;
     const mul = (obj, key, f) => {
       if (isPlainObject(obj) && typeof obj[key] === 'number') obj[key] *= f;
     };
@@ -255,7 +310,7 @@ const SAVE_MIGRATIONS = {
     for (const it of items) {
       if (!it || !isPlainObject(it.mainStats)) continue;
       for (const k of ['atk', 'hp', 'def']) mul(it.mainStats, k, sc.stats);
-      it.power = calcItemPower(it);
+      // 單件戰力不在這裡算：遷移時 state 還是預設存檔（道途不同、戰力權重不同），載入後由 refreshItemPowers() 重算（main.js、onStateReplaced）
     }
     for (const m of Array.isArray(data.mail) ? data.mail : []) {
       for (const [field, kind] of Object.entries(REWARD_SCALE_KEYS)) mul(m.reward, field, sc[kind]);
@@ -421,6 +476,47 @@ const SAVE_MIGRATIONS = {
   19: (data) => {
     if (isPlainObject(data.beasts) && typeof data.beasts.pact !== 'number') data.beasts.pact = 0;
   },
+  // v19 → v20（v1.6，PLAN.md 2.36）：數值尺度縮小。存檔裡用 CONFIG.legacyScale 單位的數字換算成 CONFIG.scale：
+  //   屬性（法寶主屬性的攻擊／氣血／護體、上古妖王最高傷害）÷ 1,000,000，靈石（持有、待領閉關收益、在線收益紀錄、
+  //   靈石秘境紀錄、信件附的靈石）÷ 1,000；其他貨幣倍率沒變（換算式照樣套用，倍率 1）。
+  //   單件戰力在載入後由 refreshItemPowers() 重算（遷移時 state 還不是這份存檔）。另外寄一封公告信（CONFIG.save.scaleNotice）
+  20: (data) => {
+    const f = (kind) => CONFIG.scale[kind] / CONFIG.legacyScale[kind];
+    const conv = (obj, key, kind, isStat = false) => {
+      if (!isPlainObject(obj) || typeof obj[key] !== 'number') return;
+      const v = obj[key] * f(kind);
+      // 換算後留在 1.5.0 的格點上（scale.js 的 roundStatAmt／roundGoldAmt）：法寶主屬性 1.5.0 的 1 = 現在的 1／1,000,000，不能取整到 1
+      obj[key] = isStat ? roundStatAmt(v, true) : kind === 'gold' ? roundGoldAmt(v) : Math.round(v);
+    };
+    conv(data, 'gold', 'gold');
+    conv(data, 'keys', 'keys');
+    conv(data, 'upgradeStones', 'stones');
+    conv(data.materials, 'iron', 'iron');
+    conv(data.materials, 'marrow', 'marrow');
+    conv(data.beasts, 'essence', 'essence');
+    conv(data.offlineReward, 'gold', 'gold');
+    conv(data.offlineReward, 'keys', 'keys');
+    if (isPlainObject(data.onlineRate)) for (const k of ['gold', 'keys']) if (typeof data.onlineRate[k] === 'number') data.onlineRate[k] *= f(k); // 移動平均，不取整數
+    if (isPlainObject(data.dungeons)) {
+      if (isPlainObject(data.dungeons.worldBoss) && typeof data.dungeons.worldBoss.bestDamage === 'number') data.dungeons.worldBoss.bestDamage = roundStatAmt(data.dungeons.worldBoss.bestDamage * f('stats'));
+      const rec = data.dungeons.records;
+      if (isPlainObject(rec) && isPlainObject(rec.gold)) for (const k of Object.keys(rec.gold)) conv(rec.gold, k, 'gold');
+    }
+    const items = [...Object.values(isPlainObject(data.equipped) ? data.equipped : {}), ...(Array.isArray(data.pendingItems) ? data.pendingItems : [])];
+    for (const it of items) {
+      if (!it || !isPlainObject(it.mainStats)) continue;
+      for (const k of ['atk', 'hp', 'def']) conv(it.mainStats, k, 'stats', true);
+    }
+    if (!Array.isArray(data.mail)) data.mail = [];
+    for (const m of data.mail) {
+      if (!m || !isPlainObject(m.reward)) continue;
+      for (const [field, kind] of Object.entries(REWARD_SCALE_KEYS)) conv(m.reward, field, kind);
+    }
+    if (typeof data.mailSeq !== 'number') data.mailSeq = 0;
+    data.mailSeq++;
+    const n = CONFIG.save.scaleNotice;
+    data.mail.push({ id: data.mailSeq, title: n.title, desc: n.desc, reward: null, notice: true, read: false, time: Date.now() });
+  },
 };
 
 /** 依版本號逐版升級舊存檔 */
@@ -444,17 +540,43 @@ function backupOldSave(raw, version) {
 
 /**
  * 讀檔結果（不存檔；畫面在載入後依這個跳說明）
- * @type {{status: 'ok'|'new'|'recovered'|'lost', backupAt?: number, error?: string}}
+ * newer：主存檔來自比目前遊戲新的版本（version 是存檔的版本號）
+ * @type {{status: 'ok'|'new'|'recovered'|'lost'|'newer', backupAt?: number, error?: string, version?: number}}
  */
 let loadResult = { status: 'ok' };
 
 /**
+ * 存檔鎖定：主存檔比目前遊戲新時，這次開啟不寫任何存檔（主存檔、自動備份），以免舊版遊戲把新版存檔蓋掉
+ * （例如正式版已經更新、試玩頁或快取裡的舊版還沒更新）
+ */
+let saveLocked = false;
+
+function isSaveLocked() {
+  return saveLocked;
+}
+
+/** 存檔版本比目前遊戲新時的錯誤（讀檔、匯入、還原備份共用） */
+class SaveTooNewError extends Error {
+  /** @param {number} version 存檔的版本號 */
+  constructor(version) {
+    super(`這份存檔來自較新的版本（存檔 v${version}，目前的遊戲只能讀到 v${CONFIG.save.version}），請先更新遊戲`);
+    this.version = version;
+  }
+}
+
+/** 存檔的版本號比目前遊戲新時丟出 SaveTooNewError */
+function assertSaveNotTooNew(data) {
+  if (typeof data.version === 'number' && data.version > CONFIG.save.version) throw new SaveTooNewError(data.version);
+}
+
+/**
  * 解析並升級一份存檔文字（讀檔、匯入、還原備份共用）
- * @returns {GameState} 讀不出來或不是本遊戲的存檔時丟出錯誤
+ * @returns {GameState} 讀不出來、不是本遊戲的存檔、或版本比目前遊戲新時丟出錯誤
  */
 function parseSaveText(raw, backupOld = false) {
-  const data = JSON.parse(raw);
+  const data = sanitizeSaveStrings(JSON.parse(raw));
   if (!isPlainObject(data) || typeof data.gold !== 'number' || !isPlainObject(data.equipped)) throw new Error('這不是本遊戲的存檔');
+  assertSaveNotTooNew(data);
   if (backupOld && (typeof data.version !== 'number' || data.version < CONFIG.save.version)) backupOldSave(raw, data.version || 1);
   return fillDefaults(migrateSave(data), createDefaultState());
 }
@@ -477,6 +599,14 @@ function loadGame() {
       state = parseSaveText(raw, true);
       return state;
     } catch (e) {
+      if (e instanceof SaveTooNewError) {
+        // 不是壞掉：主存檔原封不動，這次開啟不存檔，畫面提示更新遊戲（ui-settings.js 的 showLoadResultNotice）
+        console.warn('存檔版本比目前遊戲新，這次開啟不存檔', e);
+        saveLocked = true;
+        loadResult = { status: 'newer', version: e.version };
+        state = createDefaultState();
+        return state;
+      }
       console.warn('讀檔失敗，改從自動備份還原', e);
       loadResult = { status: 'lost', error: String((e && e.message) || e) };
       try {
@@ -506,7 +636,7 @@ let onSaveFailed = null;
  * @returns {boolean} 成功與否（失敗：空間不足、私密瀏覽等）
  */
 function saveGame() {
-  if (!state) return false;
+  if (!state || saveLocked) return false;
   state.lastOnline = Date.now();
   const text = JSON.stringify(state);
   const write = () => localStorage.setItem(CONFIG.save.key, text);
@@ -523,6 +653,7 @@ function saveGame() {
 
 /** 重置存檔（呼叫前請先二次確認） */
 function resetGame() {
+  if (saveLocked) return state; // 主存檔是較新版本的存檔：不刪
   try {
     localStorage.removeItem(CONFIG.save.key);
   } catch (e) {
@@ -554,7 +685,12 @@ function importSave(text) {
     return { ok: false, error: '這不是本遊戲的存檔' };
   }
   try {
-    state = fillDefaults(migrateSave(data), createDefaultState());
+    assertSaveNotTooNew(data);
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+  try {
+    state = fillDefaults(migrateSave(sanitizeSaveStrings(data)), createDefaultState());
   } catch (e) {
     return { ok: false, error: '存檔內容有誤，無法升級到目前的版本' };
   }
