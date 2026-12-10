@@ -24,7 +24,7 @@ const CONFIG = {
   },
 
   // ---------- 版本（路線圖 C4）：sw.js 的 VERSION 要一樣；發布新版時兩個一起改，玩家才會看到「有新版本」 ----------
-  app: { version: '1.9.0' },
+  app: { version: '1.10.0' },
 
   // ---------- 存檔保護（路線圖 C1，PLAN.md 2.26；backup.js） ----------
   //   自動備份：最多 slots 份（最舊的先刪），每 intervalMinutes 分鐘在線一份、每天第一次上線一份；存在 localStorage 的 autoKey
@@ -573,6 +573,8 @@ const CONFIG = {
       // D2（2026-11-20 使用者確認，PLAN.md 2.27 第 3 段）
       // 快速登塔：從下一層開始連續挑戰、直接結算（不播戰鬥），打到輸或最多 quickMaxFloors 層；獎勵和親自打一樣，算一次挑戰
       quickMaxFloors: 20,
+      // 鎮妖塔一鍵登頂（魂契 16 級，PLAN.md 2.46）：先連續快速登塔到打輸為止，再領塔俸；塔沒有塔頂，所以單次最多連闖 climbAllMaxFloors 層就停（手機不卡住；到上限可以再按一次）
+      climbAllMaxFloors: 100,
       // 每日塔俸（掃蕩）：每天一次，依歷史最高層直接領；最高層 ≥ minFloor 才能領；也算一次挑戰（每日任務鎮妖塔、掃蕩）
       //   仙玉 = ⌊最高層 ÷ stonesPer⌋ × stones；玄鐵 = ⌊最高層 ÷ ironPer⌋ × iron（聚寶加成）。沒領的不累積
       sweep: { minFloor: 10, stonesPer: 50, stones: 1, ironPer: 25, iron: 1 },
@@ -842,7 +844,22 @@ const CONFIG = {
     // 魂契（v1.1 V3，2026-11-25 使用者確認，PLAN.md 2.30）：功能開放表 soulPact（第 18 次飛升）後開放。
     //   全體一個等級（state.beasts.pact），沒有上限、飛升不重置；每一級主角 perLevel（和覺醒共鳴同一組靈獸加成，不必上陣）。
     //   升到第 L 級的精魄（基準單位）= costBase + costStep × (L − 1)
-    soulPact: { costBase: 100, costStep: 20, perLevel: { atkPct: 0.01, hpPct: 0.01 } },
+    soulPact: {
+      costBase: 100,
+      costStep: 20,
+      perLevel: { atkPct: 0.01, hpPct: 0.01 },
+      // 魂契里程碑（v1.10，2026-12-09 使用者確認，PLAN.md 2.46 第 8～13 段）：魂契等級到了就解鎖，解鎖狀態直接由等級推算（不存檔、不升存檔版本）。
+      //   auto：自動化按鈕（只把手動操作串起來，獎勵、次數、消耗和手動做完全部一樣，不改變收入）
+      //   passive：bonus 是獨立相乘的一層（和淬體一樣），計入戰力
+      //   cosmetic：外觀（CONFIG.shop.cosmetics 的 id），到等級視為擁有（isCosmeticOwned），不能在商店購買
+      milestones: [
+        { level: 12, id: 'sweepAll', kind: 'auto', name: '秘境全部掃蕩', desc: '歷練頁多一個按鈕：把今天三種秘境剩下的次數，各用已有紀錄的最高難度一次掃完' },
+        { level: 14, id: 'cultivateAll', kind: 'auto', name: '一鍵養成', desc: '飛升頁多一個按鈕：依序一鍵淬體、一鍵煉化、魂契全部升級' },
+        { level: 16, id: 'towerClimb', kind: 'auto', name: '鎮妖塔一鍵登頂', desc: '鎮妖塔多一個按鈕：連續快速登塔直到打輸，再領今天的塔俸' },
+        { level: 17, id: 'boost', kind: 'passive', name: '契約加持', desc: '全體攻擊、氣血 +2.5%', bonus: { atkPct: 0.025, hpPct: 0.025 } },
+        { level: 20, id: 'robe', kind: 'cosmetic', name: '赤麟契袍', desc: '魂契第 20 級的專屬外觀', cosmetic: 'chilin' },
+      ],
+    },
     // 召喚麒麟（v1.1 V3）：和魂契同時開放，還沒有麒麟時花 cost 精魄（基準單位）得到 rarity 品 1 星的麒麟（每個角色一次）
     qilinSummon: { key: 'qilin', cost: 1000, rarity: 5 },
     awaken: {
@@ -1227,6 +1244,8 @@ const CONFIG = {
       zixiao: { name: '紫霄劫衣', color: '#4a2a7a', aura: '#d7b8ff', price: null, source: '天劫 18 重打倒最終 Boss（飛升）' },
       taixu: { name: '太虛道袍', color: '#1d2e45', aura: '#9ff0ff', price: null, source: '天劫 24 重打倒最終 Boss（飛升）' },
       wanbao: { name: '萬寶霞衣', color: '#7a4a1a', aura: '#ffd98a', price: null, source: '成就「萬寶歸宗」（圖鑑全收集）' },
+      // v1.10 魂契里程碑（魂契 20 級視為擁有，不能購買）
+      chilin: { name: '赤麟契袍', color: '#7a1f1f', aura: '#ff9a6a', price: null, source: '魂契第 20 級解鎖' },
       wanling: { name: '萬靈契袍', color: '#1f4a3a', aura: '#9ff5c8', price: null, source: '成就「萬靈同契」（魂契第 20 級）' },
       shenlian: { name: '神煉金霞衣', color: '#7a4a12', aura: '#ffd27a', price: null, source: '成就「六神圓滿」（神品煉化 60 星）' },
       zhenyao: { name: '鎮妖玄袍', color: '#2b3a2a', aura: '#a8f0a0', price: null, source: '成就「鎮妖登峰」（鎮妖塔第 160 層）' },

@@ -78,7 +78,7 @@ function renderDungeons(force = false) {
   if (!force && !page.classList.contains('active')) return;
 
   const list = $('#dungeon-list');
-  list.innerHTML = DUNGEON_TYPES.map((type) => {
+  list.innerHTML = sweepAllCardHTML() + DUNGEON_TYPES.map((type) => {
     const c = CONFIG.dungeons[type];
     const unlocked = isDungeonUnlocked(type);
     const remaining = getDungeonRemaining(type);
@@ -168,6 +168,18 @@ function renderDungeons(force = false) {
       showNextQueuedModal();
     })
   );
+  // 魂契里程碑（v1.10）：秘境全部掃蕩、鎮妖塔一鍵登頂（全部算完才結算一次）
+  $$('[data-sweep-all]', list).forEach((b) =>
+    b.addEventListener('click', () => {
+      const res = sweepAllDungeons();
+      if (!res) return toast(getSweepAllBlockReason() || '無法掃蕩');
+      saveGame();
+      pendingDungeonResults.push(res);
+      renderAll();
+      renderDungeons(true);
+      showNextQueuedModal();
+    })
+  );
   // 鎮妖塔：快速登塔、每日塔俸（D2）
   const towerResult = (res, block) => {
     if (!res) {
@@ -181,6 +193,7 @@ function renderDungeons(force = false) {
     showNextQueuedModal();
   };
   $$('[data-tower-quick]', list).forEach((b) => b.addEventListener('click', () => towerResult(quickClimbTower(), getTowerQuickBlockReason())));
+  $$('[data-tower-climb]', list).forEach((b) => b.addEventListener('click', () => towerResult(climbTowerAll(), getTowerClimbAllBlockReason())));
   $$('[data-tower-sweep]', list).forEach((b) => b.addEventListener('click', () => towerResult(claimTowerSweep(), getTowerSweepBlockReason())));
   $$('[data-dungeon]', list).forEach((b) =>
     b.addEventListener('click', () => {
@@ -189,6 +202,15 @@ function renderDungeons(force = false) {
       else toast(getDungeonBlockReason(type) || '無法進入');
     })
   );
+}
+
+/** 歷練頁最上面的「秘境全部掃蕩」（魂契 12 級以上才出現） */
+function sweepAllCardHTML() {
+  if (!isPactMilestoneOpen('sweepAll')) return '';
+  const block = getSweepAllBlockReason();
+  const m = getPactMilestone('sweepAll');
+  return `<div class="card sweep-all-card"><button class="btn-dg" data-sweep-all ${block ? 'disabled' : ''} title="${block || m.desc}">${ri('stones')}${m.name}</button>
+    <div class="queue-hint">${block || '各用已有紀錄的最高難度，獎勵和手動掃完全部次數相同'}</div></div>`;
 }
 
 /** 掃蕩按鈕與目前難度的紀錄（鎮妖塔沒有掃蕩） */
@@ -209,7 +231,14 @@ function towerButtonsHTML() {
   const done = state.dungeons.tower.sweepDate === todayString();
   const n = CONFIG.dungeons.tower.quickMaxFloors;
   return `<button class="btn-secondary dg-sweep" data-tower-quick ${qBlock ? 'disabled' : ''} title="${qBlock || `直接結算，最多連闖 ${n} 層`}">快速登塔<small>最多 ${n} 層</small></button>
-    <button class="btn-secondary dg-sweep ${sBlock ? '' : 'ready'}" data-tower-sweep ${sBlock ? 'disabled' : ''} title="${sBlock || '依最高層領取今天的塔俸'}">塔俸<small>${done ? '今天已領' : sBlock ? '未達條件' : '今天可領'}</small></button>`;
+    <button class="btn-secondary dg-sweep ${sBlock ? '' : 'ready'}" data-tower-sweep ${sBlock ? 'disabled' : ''} title="${sBlock || '依最高層領取今天的塔俸'}">塔俸<small>${done ? '今天已領' : sBlock ? '未達條件' : '今天可領'}</small></button>${towerClimbButtonHTML()}`;
+}
+
+/** 鎮妖塔「一鍵登頂」按鈕（魂契 16 級以上才出現） */
+function towerClimbButtonHTML() {
+  if (!isPactMilestoneOpen('towerClimb')) return '';
+  const block = getTowerClimbAllBlockReason();
+  return `<button class="btn-secondary dg-sweep" data-tower-climb ${block ? 'disabled' : ''} title="${block || getPactMilestone('towerClimb').desc}">一鍵登頂<small>最多 ${CONFIG.dungeons.tower.climbAllMaxFloors} 層</small></button>`;
 }
 
 /** 紀錄的說明文字 */
@@ -222,9 +251,15 @@ function sweepRecordText(type, record) {
 
 /** 副本結算視窗 */
 function showDungeonResult(r) {
-  const c = CONFIG.dungeons[r.type];
+  const c = r.reason === 'sweepAll' ? { icon: CONFIG.dungeons.gold.icon, name: '秘境' } : CONFIG.dungeons[r.type];
   let body = '';
-  if (r.reason === 'quick') {
+  if (r.reason === 'sweepAll') {
+    body = `<div class="result-big">全部掃蕩<br><b>${r.parts.reduce((s, p) => s + p.runs, 0)} 次</b></div>
+      <div class="queue-hint">${r.parts.map((p) => `${CONFIG.dungeons[p.type].name}難度 ${p.difficulty}：${p.runs} 次（${sweepRecordText(p.type, p.record)}）`).join('<br>')}</div>`;
+  } else if (r.reason === 'climbAll') {
+    body = `<div class="result-big">一鍵登頂<br><b>${r.cleared ? `第 ${r.from}～${r.from + r.cleared - 1} 層` : '沒有通過新的一層'}</b></div>
+      <div class="queue-hint">${r.lostAt ? `敗在第 ${r.lostAt} 層（妖王還剩 ${Math.ceil(r.enemyLeft * 100)}% 氣血）` : r.capped ? `已連闖 ${r.cleared} 層，到單次上限，可以再按一次` : '沒有可以挑戰的層'}・${r.sweep ? '已領今天的塔俸' : '塔俸今天已領過或還不能領'}・最高紀錄：第 ${r.record} 層</div>`;
+  } else if (r.reason === 'quick') {
     body = `<div class="result-big">快速登塔<br><b>${r.cleared ? `第 ${r.from}～${r.from + r.cleared - 1} 層` : '沒有通過新的一層'}</b></div>
       <div class="queue-hint">${r.lostAt ? `敗在第 ${r.lostAt} 層（妖王還剩 ${Math.ceil(r.enemyLeft * 100)}% 氣血）` : `連闖 ${r.cleared} 層，可以再挑戰`}・最高紀錄：第 ${state.dungeons.tower.highestFloor} 層</div>`;
   } else if (r.reason === 'towerSweep') {
@@ -260,7 +295,7 @@ function showDungeonResult(r) {
   if (e.eggs) rewards.push(`<span>${ri('egg')}+${e.eggs}</span>`);
   if (e.iron) rewards.push(`<span>${ri('iron')}玄鐵+${e.iron}</span>`);
   if (e.items) rewards.push(`<span>${ri('sword')}法寶×${e.items}</span>`);
-  const reasonText = { done: '時辰已到', defeat: '敗退', complete: '妖潮盡退！', quit: '已離開', sweep: '掃蕩完成', quick: '快速登塔', towerSweep: '塔俸' }[r.reason] || '';
+  const reasonText = { done: '時辰已到', defeat: '敗退', complete: '妖潮盡退！', quit: '已離開', sweep: '掃蕩完成', quick: '快速登塔', towerSweep: '塔俸', sweepAll: '全部掃蕩', climbAll: '一鍵登頂' }[r.reason] || '';
 
   playSound('reward');
   const modal = openModal(`

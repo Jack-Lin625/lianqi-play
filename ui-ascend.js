@@ -132,6 +132,37 @@ function temperCardHTML() {
   </div>`;
 }
 
+/** 飛升頁的「一鍵養成」卡片（魂契 14 級以上才出現；PLAN.md 2.46） */
+function cultivateCardHTML() {
+  if (!isPactMilestoneOpen('cultivateAll')) return '';
+  const m = getPactMilestone('cultivateAll');
+  return `<div class="card cultivate-card"><div class="sub-title">${ri('star')}${m.name}</div>
+    <div class="queue-hint">${m.desc}。花的資源和手動依序按三個一鍵相同；資源不夠的項目會略過。</div>
+    <div class="pact-btns"><button class="btn-primary" data-cultivate-all>${m.name}</button></div></div>`;
+}
+
+/** 一鍵養成：先確認，再依序淬體、煉化、魂契；結算寫明每一項 */
+async function onCultivateAll() {
+  const pv = getCultivatePreview();
+  const lines = [
+    isFeatureOpen('temper') ? `淬體：${pv.temper ? `第 ${getTemperLevel()} → ${pv.temper.to} 級（+${pv.temper.levels}），花靈石 ${fmtCost(pv.temper.spent)}` : '靈石不足，略過'}` : '',
+    isFeatureOpen('divineRefine') ? `煉化：${pv.refine ? `+${pv.refine.count} 星，花神髓 ${pv.refine.spent.toLocaleString()}（現有 ${state.materials.marrow.toLocaleString()}）` : '沒有可以煉化的神品或神髓不足，略過'}` : '',
+    isFeatureOpen('soulPact') ? `魂契：${pv.pact ? `第 ${getPactLevel()} → ${pv.pact.to} 級（+${pv.pact.levels}），花精魄 ${pv.pact.spent.toLocaleString()}（現有 ${state.beasts.essence.toLocaleString()}）` : '精魄不足，略過'}` : '',
+  ].filter(Boolean);
+  if (!(await askConfirm(`一鍵養成，依序：<br>${lines.join('<br>')}`, { okText: '養成' }))) return;
+  const r = cultivateAll();
+  if (!r) return toast(getPactMilestoneLockText('cultivateAll') || '無法養成');
+  const out = [];
+  if (r.temper) out.push(`淬體 +${r.temper.levels} 級（靈石 ${fmtCost(r.temper.spent)}）`);
+  if (r.refine) out.push(`煉化 +${r.refine.count} 星`);
+  if (r.pact) out.push(`魂契 +${r.pact.levels} 級（精魄 ${r.pact.spent}）`);
+  playSound('upgrade');
+  toast(out.length ? `${ri('star')} 一鍵養成：${out.join('、')}` : '資源都不夠，沒有可以養成的項目', CONFIG.fx.toast.long);
+  saveGame();
+  renderAll();
+  renderAscend(true);
+}
+
 /** 淬體：一級直接升；一鍵淬體先確認（會把靈石用到不夠下一級） */
 async function onTemper(all) {
   const before = getTemperLevel();
@@ -227,6 +258,7 @@ function renderAscend(force = false) {
       <div class="sub-title">${ri('taiji')}飛升天賦<small class="daily-reset">仙元 ${a.points}</small></div>
       <div class="talent-row">${c.talents.map(ascTalentCardHTML).join('')}</div>
     </div>
+    ${cultivateCardHTML()}
     ${temperCardHTML()}
     <div class="card">
       <div class="sub-title">${ri('lightning')}天劫里程碑<small class="daily-reset">每一層只發一次</small></div>
@@ -262,6 +294,8 @@ function renderAscend(force = false) {
       renderAll();
       renderAscend(true);
       showNextQueuedModal(); // 待決定佇列：跳比較視窗
+    } else if (el.dataset.cultivateAll !== undefined) {
+      onCultivateAll();
     } else if (el.dataset.temper) {
       onTemper(el.dataset.temper === 'all');
     } else if (el.dataset.lower !== undefined) {

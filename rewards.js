@@ -55,7 +55,7 @@ function grantRewards(reward, source = '') {
       got.items.push(item);
     }
     if (r.beast) got.beasts.push(addBeast(r.beast.key, r.beast.rarity));
-    if (r.cosmetic && !state.shop.cosmetics.owned.includes(r.cosmetic)) {
+    if (r.cosmetic && !isCosmeticOwned(r.cosmetic)) {
       state.shop.cosmetics.owned.push(r.cosmetic);
       got.cosmetic = r.cosmetic;
     }

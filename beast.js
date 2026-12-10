@@ -251,6 +251,41 @@ function getPactBonus(level = getPactLevel()) {
   return out;
 }
 
+// ---------- 魂契里程碑（v1.10，PLAN.md 2.46） ----------
+
+/** 魂契里程碑表 */
+function getPactMilestones() {
+  return CONFIG.beasts.soulPact.milestones;
+}
+
+/** 某個魂契里程碑（沒有回傳 undefined） */
+function getPactMilestone(id) {
+  return getPactMilestones().find((m) => m.id === id);
+}
+
+/** 魂契里程碑是否已解鎖：只看魂契等級（不存檔） */
+function isPactMilestoneOpen(id, level = getPactLevel()) {
+  const m = getPactMilestone(id);
+  return !!m && level >= m.level;
+}
+
+/** 魂契里程碑的屬性加成（給 getStatBonuses，獨立相乘的一層） */
+function getPactMilestoneBonus(level = getPactLevel()) {
+  /** @type {StatMap} */
+  const out = {};
+  for (const m of getPactMilestones()) {
+    if (!m.bonus || level < m.level) continue;
+    for (const [k, v] of Object.entries(m.bonus)) out[k] = (out[k] || 0) + v;
+  }
+  return out;
+}
+
+/** 不能用某個魂契里程碑功能的原因（可以時回傳 null） */
+function getPactMilestoneLockText(id) {
+  const m = getPactMilestone(id);
+  return m && !isPactMilestoneOpen(id) ? `魂契第 ${m.level} 級解鎖` : null;
+}
+
 /** 不能升魂契的原因（可以升時回傳 null） */
 function getPactBlockReason() {
   if (!isFeatureOpen('soulPact')) return getFeatureLockText('soulPact');

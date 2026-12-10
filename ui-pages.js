@@ -329,7 +329,7 @@ function renderGemshop(force = false) {
     .join('');
   const cos = Object.entries(CONFIG.shop.cosmetics)
     .map(([id, c]) => {
-      const owned = state.shop.cosmetics.owned.includes(id);
+      const owned = isCosmeticOwned(id);
       const on = state.shop.cosmetics.equipped === id;
       const btn = on
         ? '<span class="daily-done">穿戴中</span>'

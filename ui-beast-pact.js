@@ -28,7 +28,21 @@ function soulPactHTML() {
       <button class="btn-primary pact-btn" data-pact="one" ${enough ? '' : 'disabled'}>締結第 ${lv + 1} 級 ${ri('essence')}${cost.toLocaleString()}</button>
       <button class="btn-secondary pact-btn" data-pact="all" ${enough ? '' : 'disabled'}>全部升級</button>
     </div>
+    ${pactMilestonesHTML()}
   </div>`;
+}
+
+/** 魂契里程碑列表（已解鎖點亮、還沒到的顯示等級；v1.10，PLAN.md 2.46） */
+function pactMilestonesHTML() {
+  const lv = getPactLevel();
+  const rows = getPactMilestones()
+    .map((m) => {
+      const on = lv >= m.level;
+      const kind = { auto: '自動化', passive: '被動', cosmetic: '外觀' }[m.kind] || '';
+      return `<li class="pact-ms ${on ? 'on' : ''}"><span class="pact-ms-lv">${on ? ri('star') : ri('lock')}第 ${m.level} 級</span><b>${m.name}</b><small>${kind}・${m.desc}</small></li>`;
+    })
+    .join('');
+  return `<ul class="pact-ms-list">${rows}</ul>`;
 }
 
 /** 圖鑑裡還沒擁有麒麟時的召喚按鈕（魂契開放後才出現） */
@@ -53,6 +67,7 @@ function onPact(all) {
   const lv = getPactLevel();
   playSound('upgrade');
   toast(`${ri('star')} 魂契 第 ${before} → ${lv} 級：${pactBonusText(lv)}`);
+  for (const m of getPactMilestones()) if (before < m.level && lv >= m.level) setTimeout(() => toast(`${ri('star')} 魂契里程碑解鎖：${m.name}`, CONFIG.fx.toast.long), 600);
   saveGame();
   renderAll();
   renderBeasts(true);

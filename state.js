@@ -613,7 +613,7 @@ function parseSaveText(raw, backupOld = false) {
   if (!isPlainObject(data) || typeof data.gold !== 'number' || !isPlainObject(data.equipped)) throw new Error('這不是本遊戲的存檔');
   assertSaveNotTooNew(data);
   if (backupOld && (typeof data.version !== 'number' || data.version < CONFIG.save.version)) backupOldSave(raw, data.version || 1);
-  return fillDefaults(migrateSave(data), createDefaultState());
+  return normalizeCosmetics(fillDefaults(migrateSave(data), createDefaultState()));
 }
 
 /**
@@ -725,7 +725,7 @@ function importSave(text) {
     return { ok: false, error: e.message };
   }
   try {
-    state = fillDefaults(migrateSave(sanitizeSaveStrings(data)), createDefaultState());
+    state = normalizeCosmetics(fillDefaults(migrateSave(sanitizeSaveStrings(data)), createDefaultState()));
   } catch (e) {
     return { ok: false, error: '存檔內容有誤，無法升級到目前的版本' };
   }

@@ -132,7 +132,7 @@ function getSigninDay() {
 /** 某一格實際發放的獎勵：外觀已擁有時改發 ownedCosmeticBonus */
 function getSigninReward(day) {
   const r = CONFIG.signin.days[day - 1];
-  if (r.cosmetic && state.shop.cosmetics.owned.includes(r.cosmetic)) {
+  if (r.cosmetic && isCosmeticOwned(r.cosmetic)) {
     const { cosmetic, ...rest } = r;
     return mergeRewards([rest, CONFIG.signin.ownedCosmeticBonus]);
   }

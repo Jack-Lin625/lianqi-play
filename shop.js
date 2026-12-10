@@ -85,11 +85,30 @@ function buyGemItem(id) {
   return { ok: true, got: grantRewards(entry.reward, 'gemshop') };
 }
 
+/**
+ * 是否擁有這個外觀（外觀頁、穿戴、購買、獎勵發放、讀檔驗證都只能用這個函式判斷）：
+ * owned 清單裡有，或者是魂契里程碑的外觀且魂契等級到了（不寫進存檔）
+ * @param {string} id
+ * @param {GameState} [st] 預設目前的 state（讀檔驗證時傳剛讀進來的存檔）
+ */
+function isCosmeticOwned(id, st = state) {
+  if (st.shop.cosmetics.owned.includes(id)) return true;
+  const lv = (st.beasts && st.beasts.pact) || 0;
+  return CONFIG.beasts.soulPact.milestones.some((m) => m.cosmetic === id && lv >= m.level);
+}
+
+/** 讀檔驗證：穿著的外觀不存在、或沒有擁有時退回素衣（其他外觀不受影響） */
+function normalizeCosmetics(st) {
+  const c = st.shop.cosmetics;
+  if (!CONFIG.shop.cosmetics[c.equipped] || !isCosmeticOwned(c.equipped, st)) c.equipped = 'default';
+  return st;
+}
+
 function buyCosmetic(id) {
   if (!isFeatureOpen('shop')) return { ok: false, error: getFeatureLockText('shop') };
   const c = CONFIG.shop.cosmetics[id];
   if (!c) return { ok: false, error: '沒有這個外觀' };
-  if (state.shop.cosmetics.owned.includes(id)) return { ok: false, error: '已擁有' };
+  if (isCosmeticOwned(id)) return { ok: false, error: '已擁有' };
   if (c.price === null) return { ok: false, error: c.source || '無法購買' };
   if (state.upgradeStones < c.price) return { ok: false, error: '仙玉不足' };
   state.upgradeStones -= c.price;
@@ -99,7 +118,7 @@ function buyCosmetic(id) {
 }
 
 function equipCosmetic(id) {
-  if (!state.shop.cosmetics.owned.includes(id)) return false;
+  if (!isCosmeticOwned(id)) return false;
   state.shop.cosmetics.equipped = id;
   return true;
 }

@@ -583,6 +583,99 @@ function claimTowerSweep() {
   return { type: 'tower', reason: 'towerSweep', record: t.highestFloor, earned: { gold: 0, keys: 0, stones: got.stones, eggs: 0, iron: got.iron, items: 0 } };
 }
 
+// ---------- 魂契里程碑的自動化（v1.10，PLAN.md 2.46） ----------
+
+/** @param {Record<string, any>} total @param {Record<string, any>} e */
+function addEarned(total, e) {
+  for (const [k, v] of Object.entries(e || {})) if (typeof v === 'number') total[k] = (total[k] || 0) + v;
+}
+
+/** 秘境全部掃蕩時，這個秘境用的難度：已解鎖的難度裡，最高的有掃蕩紀錄者（沒有回傳 0） */
+function getSweepAllDifficulty(type) {
+  for (let d = getUnlockedDifficulty(type); d >= 1; d--) if (getSweepRecord(type, d) > 0) return d;
+  return 0;
+}
+
+/** 不能秘境全部掃蕩的原因（可以時回傳 null） */
+function getSweepAllBlockReason() {
+  const lock = getPactMilestoneLockText('sweepAll');
+  if (lock) return lock;
+  checkDailyReset();
+  if (dungeonRun.active) return '正在秘境中';
+  const any = SWEEP_ALL_TYPES.some((t) => {
+    const d = getSweepAllDifficulty(t);
+    return d > 0 && !getSweepBlockReason(t, d);
+  });
+  return any ? null : '今天沒有可以掃蕩的秘境（要先親自挑戰過，而且還有次數）';
+}
+
+/** 秘境全部掃蕩的順序 */
+const SWEEP_ALL_TYPES = ['gold', 'key', 'worldBoss'];
+
+/**
+ * 秘境全部掃蕩（魂契 12 級）：三種秘境今天剩下的次數，各用 getSweepAllDifficulty 的難度，逐次呼叫 sweepDungeon；
+ * 獎勵、次數、每日任務進度和手動掃完同一個難度的全部次數完全相同
+ * @returns {null | {type: 'sweepAll', reason: 'sweepAll', parts: {type: string, difficulty: number, runs: number, record: number}[], earned: Object}}
+ */
+function sweepAllDungeons() {
+  if (getSweepAllBlockReason()) return null;
+  const earned = { gold: 0, keys: 0, stones: 0, eggs: 0, iron: 0, items: 0 };
+  const parts = [];
+  for (const type of SWEEP_ALL_TYPES) {
+    const difficulty = getSweepAllDifficulty(type);
+    if (!difficulty) continue;
+    let runs = 0;
+    let record = 0;
+    while (!getSweepBlockReason(type, difficulty)) {
+      const r = sweepDungeon(type, difficulty);
+      if (!r) break;
+      runs++;
+      record = r.record;
+      addEarned(earned, r.earned);
+    }
+    if (runs) parts.push({ type, difficulty, runs, record });
+  }
+  return { type: 'sweepAll', reason: 'sweepAll', parts, earned };
+}
+
+/** 不能鎮妖塔一鍵登頂的原因（可以時回傳 null） */
+function getTowerClimbAllBlockReason() {
+  return getPactMilestoneLockText('towerClimb') || getTowerQuickBlockReason();
+}
+
+/**
+ * 鎮妖塔一鍵登頂（魂契 16 級）：連續快速登塔直到打輸（和手動按到打輸為止相同，輸的後果也相同），
+ * 最多連闖 climbAllMaxFloors 層；全部算完才回傳（畫面只結算一次）。最後領今天的塔俸（領過就略過；
+ * 放在登塔之後，塔俸依登完的最高層算，和手動「先登塔再領」相同）
+ * @returns {null | {type: 'tower', reason: 'climbAll', from: number, cleared: number, lostAt: number | null, enemyLeft: number, rounds: number, capped: boolean, sweep: boolean, record: number, earned: Object}}
+ */
+function climbTowerAll() {
+  checkDailyReset();
+  if (getTowerClimbAllBlockReason()) return null;
+  const cap = CONFIG.dungeons.tower.climbAllMaxFloors;
+  const earned = { gold: 0, keys: 0, stones: 0, eggs: 0, iron: 0, items: 0 };
+  const from = state.dungeons.tower.highestFloor + 1;
+  let cleared = 0;
+  let rounds = 0;
+  let lostAt = null;
+  let enemyLeft = 0;
+  while (cleared < cap) {
+    const r = quickClimbTower();
+    if (!r) break;
+    rounds++;
+    cleared += r.cleared;
+    addEarned(earned, r.earned);
+    if (r.lostAt) {
+      lostAt = r.lostAt;
+      enemyLeft = r.enemyLeft;
+      break;
+    }
+  }
+  const sw = canClaimTowerSweep() ? claimTowerSweep() : null;
+  if (sw) addEarned(earned, sw.earned);
+  return { type: 'tower', reason: 'climbAll', from, cleared, lostAt, enemyLeft, rounds, capped: lostAt === null && cleared >= cap, sweep: !!sw, record: state.dungeons.tower.highestFloor, earned };
+}
+
 // ---------- 世界 Boss ----------
 
 function spawnWorldBoss() {

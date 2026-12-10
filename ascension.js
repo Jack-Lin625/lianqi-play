@@ -439,6 +439,83 @@ function upgradeTemperAll() {
   return { ok: true, levels, spent };
 }
 
+/**
+ * 一鍵養成（魂契 14 級，PLAN.md 2.46）：依序一鍵淬體、一鍵煉化、魂契全部升級（順序固定，和模擬玩家一致）；
+ * 只呼叫原有的一鍵函式，花的資源和結果與手動依序按三個一鍵相同。某一項還沒開放或資源不足就略過（回傳 null）
+ * @returns {null | {temper: null | {levels: number, spent: number}, refine: null | {count: number}, pact: null | {levels: number, spent: number}}}
+ */
+function cultivateAll() {
+  if (getPactMilestoneLockText('cultivateAll')) return null;
+  const temper = isFeatureOpen('temper') && !getTemperBlockReason() ? upgradeTemperAll() : null;
+  const refine = isFeatureOpen('divineRefine') ? refineAll() : null;
+  const pact = isFeatureOpen('soulPact') && !getPactBlockReason() ? upgradePactAll() : null;
+  return {
+    temper: temper && temper.levels ? temper : null,
+    refine: refine && refine.count ? refine : null,
+    pact: pact && pact.levels ? pact : null,
+  };
+}
+
+/**
+ * 一鍵養成的預估（不改存檔）：照 cultivateAll 的順序與規則，算每一項會升幾級、花多少。
+ * 三項用的是不同的資源（靈石、神髓、精魄），所以各自模擬即可
+ * @returns {{temper: null | {levels: number, spent: number, to: number}, refine: null | {count: number, spent: number}, pact: null | {levels: number, spent: number, to: number}}}
+ */
+function getCultivatePreview() {
+  let temper = null;
+  if (isFeatureOpen('temper') && !getTemperBlockReason()) {
+    let gold = state.gold;
+    let lv = getTemperLevel();
+    let spent = 0;
+    for (let cost = getTemperCost(lv); gold >= cost; cost = getTemperCost(lv)) {
+      gold -= cost;
+      spent += cost;
+      lv++;
+    }
+    if (lv > getTemperLevel()) temper = { levels: lv - getTemperLevel(), spent, to: lv };
+  }
+  let refine = null;
+  if (isFeatureOpen('divineRefine')) {
+    const r = CONFIG.gear.refine;
+    let marrow = state.materials.marrow;
+    /** @type {Partial<Record<Slot, number>>} */
+    const stars = {};
+    for (const sl of CONFIG.slotOrder) stars[sl] = getRefineStar(sl);
+    let count = 0;
+    let spent = 0;
+    for (;;) {
+      /** @type {Slot | null} */
+      let pick = null;
+      for (const sl of CONFIG.slotOrder) {
+        const item = state.equipped[sl];
+        if (!item || getRarityIndex(item) !== CONFIG.divineRarity || (stars[sl] || 0) >= r.maxStar) continue;
+        if (!pick || (stars[sl] || 0) < (stars[pick] || 0)) pick = sl;
+      }
+      if (!pick) break;
+      const cost = r.costs[stars[pick] || 0];
+      if (marrow < cost) break;
+      marrow -= cost;
+      spent += cost;
+      stars[pick] = (stars[pick] || 0) + 1;
+      count++;
+    }
+    if (count) refine = { count, spent };
+  }
+  let pact = null;
+  if (isFeatureOpen('soulPact') && !getPactBlockReason()) {
+    let essence = state.beasts.essence;
+    let lv = getPactLevel();
+    let spent = 0;
+    while (essence >= getPactCost(lv)) {
+      essence -= getPactCost(lv);
+      spent += getPactCost(lv);
+      lv++;
+    }
+    if (lv > getPactLevel()) pact = { levels: lv - getPactLevel(), spent, to: lv };
+  }
+  return { temper, refine, pact };
+}
+
 /** 飛升頁的提示點：可以飛升、或仙元夠升級某個天賦 */
 function hasAscendNotice() {
   if (!isFeatureOpen('ascension')) return false;
