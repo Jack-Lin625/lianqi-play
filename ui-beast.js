@@ -41,6 +41,7 @@ function renderBeasts(force = false) {
       <button class="btn-primary" id="btn-hatch" ${st.eggs > 0 ? '' : 'disabled'}>孵 化</button>
       ${st.eggs >= 10 ? '<button class="btn-secondary" id="btn-hatch10">孵化 ×10</button>' : ''}
     </div>
+    ${pactMilestonesHTML()}
   </div>`;
 
   // 上陣欄位

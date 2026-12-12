@@ -28,12 +28,12 @@ function soulPactHTML() {
       <button class="btn-primary pact-btn" data-pact="one" ${enough ? '' : 'disabled'}>締結第 ${lv + 1} 級 ${ri('essence')}${cost.toLocaleString()}</button>
       <button class="btn-secondary pact-btn" data-pact="all" ${enough ? '' : 'disabled'}>全部升級</button>
     </div>
-    ${pactMilestonesHTML()}
   </div>`;
 }
 
 /** 魂契里程碑列表（已解鎖點亮、還沒到的顯示等級；v1.10，PLAN.md 2.46） */
 function pactMilestonesHTML() {
+  if (!isFeatureOpen('beastAwaken') || !isFeatureOpen('soulPact')) return '';
   const lv = getPactLevel();
   const rows = getPactMilestones()
     .map((m) => {

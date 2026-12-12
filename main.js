@@ -275,6 +275,7 @@ function slowTick() {
   if (checkAutoBackup()) saveGame(); // 自動備份：每 CONFIG.backup.intervalMinutes 分鐘在線、每天第一次上線
   renderAscendBadge();
   checkUnlocks();
+  showTitleUnlocks();
   updateMusic();
 }
 

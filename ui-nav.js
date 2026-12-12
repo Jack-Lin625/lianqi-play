@@ -9,7 +9,7 @@
 const TAB_GROUPS = {
   main: [{ page: 'main' }],
   dungeon: [{ page: 'dungeon' }],
-  hero: [{ page: 'dao', label: '道途' }, { page: 'beast', label: '靈獸' }, { page: 'enhance', label: '強化' }, { page: 'ascend', label: '飛升' }],
+  hero: [{ page: 'dao', label: '道途' }, { page: 'beast', label: '靈獸' }, { page: 'enhance', label: '強化' }, { page: 'ascend', label: '飛升' }, { page: 'title', label: '稱號' }],
   forge: [{ page: 'chest', label: '煉器爐' }, { page: 'codex', label: '圖鑑' }],
   shop: [{ page: 'market', label: '坊市' }, { page: 'gemshop', label: '仙玉商店' }, { page: 'recharge', label: '儲值' }],
   more: [{ page: 'achieve', label: '成就' }, { page: 'signin', label: '簽到' }, { page: 'mail', label: '信箱' }, { page: 'settings', label: '設定' }],
@@ -33,8 +33,9 @@ const PAGE_FEATURES = {
   mail: 'pass',
 };
 
-/** 子分頁是否已開放 */
+/** 子分頁是否已開放（稱號頁不在功能開放表：任一系列接近第一個稱號時開放，見 title.js 的 isTitlePageOpen） */
 function isPageOpen(page) {
+  if (page === 'title') return isTitlePageOpen();
   return !PAGE_FEATURES[page] || isFeatureOpen(PAGE_FEATURES[page]);
 }
 
@@ -45,7 +46,7 @@ function isGroupOpen(group) {
 
 /** 點到鎖住的分頁：說明解鎖條件 */
 function showLockedInfo(pages) {
-  const lines = [...new Set(pages.map((p) => PAGE_FEATURES[p]).filter(Boolean))].map((id) => getFeatureLockText(id)).filter(Boolean);
+  const lines = [...new Set(pages.map((p) => (p === 'title' ? getTitleLockText() : PAGE_FEATURES[p] ? getFeatureLockText(PAGE_FEATURES[p]) : null)))].filter(Boolean);
   playSound('click');
   toast(`${ri('lock')} ${lines.join('<br>')}`, CONFIG.fx.toast.long);
 }
@@ -61,6 +62,7 @@ const PAGE_RENDERERS = {
   beast: () => renderBeasts(true),
   enhance: () => renderEnhance(true),
   ascend: () => renderAscend(true),
+  title: () => renderTitles(true),
   codex: () => renderCodex(true),
   market: () => renderMarket(true),
   gemshop: () => renderGemshop(true),

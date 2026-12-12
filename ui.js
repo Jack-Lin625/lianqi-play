@@ -163,6 +163,7 @@ function renderAll() {
   renderPets();
   renderCosmetic();
   renderAscendBadge();
+  renderHeroName();
   renderActivePage();
   renderTabNotices();
 }
@@ -956,6 +957,6 @@ function renderCosmetic() {
 function renderActivePage() {
   const page = $('.tab-page.active');
   if (!page) return;
-  const fn = { enhance: renderEnhance, codex: renderCodex, market: renderMarket, gemshop: renderGemshop, recharge: renderRecharge, achieve: renderAchieve, signin: renderSignin, mail: renderMail, ascend: renderAscend, settings: renderAscendBackupButton }[page.dataset.page];
+  const fn = { enhance: renderEnhance, codex: renderCodex, market: renderMarket, gemshop: renderGemshop, recharge: renderRecharge, achieve: renderAchieve, signin: renderSignin, mail: renderMail, ascend: renderAscend, title: renderTitles, settings: renderAscendBackupButton }[page.dataset.page];
   if (fn) fn(true);
 }

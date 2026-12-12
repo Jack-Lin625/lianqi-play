@@ -8,7 +8,7 @@ const CONFIG = {
   // ---------- 存檔 ----------
   save: {
     key: 'chestIdleRPG_save', // localStorage 的 key
-    version: 23, // 1→2 道途；2→3 靈獸、每日任務、秘境購買；3→4 裝備外觀/套裝/強化/圖鑑、成就、簽到、商店、音量；4→5 福利、信箱、賽季戰令、累計儲值；5→6 開爐保底、靈獸蛋保底、Boss 戰意、秘境掃蕩紀錄；6→7 數值放大；7→8 功能開放表、開爐件數 13 檔；8→9 章節首殺獎勵（已通過的章節寄到信箱）；9→10 道途天賦（dao.talents）；10→11 每日任務池、每週任務、活躍度寶箱、月曆簽到；11→12 飛升（state.ascension）；12→13 爐階 21～30、神品、天劫里程碑（ascension.bestFinalTier 等）；13→14 第 2 次飛升送神品（已飛升 2 次以上寄到信箱補發）；14→15 靈獸覺醒（beasts.owned.*.awakened）；15→16 存檔保護（state.backup）；16→17 鎮妖塔每日塔俸（dungeons.tower.sweepDate）；17→18 神品煉化（refine、materials.marrow；已飛升 15 次以上直接開放、贈禮寄到信箱）；18→19 魂契（beasts.pact）；19→20 數值尺度縮小（屬性 ÷1,000,000、靈石 ÷1,000）與信箱公告；20→21 自動開爐停止目標（autoOpenSettings.slotGoals、stopAfter）、器魂（materials.soul、soulPity）；21→22 開爐煉出更強的法寶直接佩戴（settings.autoEquip）；22→23 靈石淬體（ascension.temper）
+    version: 24, // 1→2 道途；2→3 靈獸、每日任務、秘境購買；3→4 裝備外觀/套裝/強化/圖鑑、成就、簽到、商店、音量；4→5 福利、信箱、賽季戰令、累計儲值；5→6 開爐保底、靈獸蛋保底、Boss 戰意、秘境掃蕩紀錄；6→7 數值放大；7→8 功能開放表、開爐件數 13 檔；8→9 章節首殺獎勵（已通過的章節寄到信箱）；9→10 道途天賦（dao.talents）；10→11 每日任務池、每週任務、活躍度寶箱、月曆簽到；11→12 飛升（state.ascension）；12→13 爐階 21～30、神品、天劫里程碑（ascension.bestFinalTier 等）；13→14 第 2 次飛升送神品（已飛升 2 次以上寄到信箱補發）；14→15 靈獸覺醒（beasts.owned.*.awakened）；15→16 存檔保護（state.backup）；16→17 鎮妖塔每日塔俸（dungeons.tower.sweepDate）；17→18 神品煉化（refine、materials.marrow；已飛升 15 次以上直接開放、贈禮寄到信箱）；18→19 魂契（beasts.pact）；19→20 數值尺度縮小（屬性 ÷1,000,000、靈石 ÷1,000）與信箱公告；20→21 自動開爐停止目標（autoOpenSettings.slotGoals、stopAfter）、器魂（materials.soul、soulPity）；21→22 開爐煉出更強的法寶直接佩戴（settings.autoEquip）；22→23 靈石淬體（ascension.temper）；23→24 稱號（title，佩戴中的稱號 id；擁有權由計數器推算、不存檔）
     autoSaveIntervalMs: 10000, // 自動存檔間隔
     // v19 → v20 遷移寄出的公告信（v1.6，PLAN.md 2.36；信箱的公告沒有附件，玩家按「已讀」標記）
     scaleNotice: {
@@ -24,7 +24,53 @@ const CONFIG = {
   },
 
   // ---------- 版本（路線圖 C4）：sw.js 的 VERSION 要一樣；發布新版時兩個一起改，玩家才會看到「有新版本」 ----------
-  app: { version: '1.10.0' },
+  app: { version: '1.11.0' },
+
+  // ---------- 稱號（v1.11，PLAN.md 2.47；title.js、ui-titles.js） ----------
+  //   純展示：不加任何屬性、獎勵、掉落。擁有權 = 計數器 ≥ at（isTitleOwned 是唯一的判斷處，不寫進存檔）；
+  //   五個計數器都只增不減（飛升、淬體、魂契、鎮妖塔最高層、煉化總星數都不重置）。
+  //   門檻只放「第 90 天以內有人達成」的（劍修 2 小時 32 局，docs/prototypes/v111-title-coverage.js）；
+  //   第 90 天以後的高門檻（飛升 50／60／75／100、淬體 80／100／125／150、魂契 22／25／30、塔 190／200／225／250、煉化 60）等有真人玩到再補（PLAN.md 2.47）。
+  //   魂契門檻 13／15／18／19 避開魂契里程碑的 12／14／16／17／20 級（PLAN.md 2.47 第 7 段）。
+  //   grade 1～4（顏色、外框，越高越醒目）照量測稀有度給（PLAN.md 2.47 第 7 段；劍修 2 小時 32 局 × 90 天，out/M_sword_2_90d_final25.json）：
+  //     90 天內達成率 ≤ 25% → 4、26～75% → 3、76～99% → 2；100% 的看達成日中位數：第 75 天以後 → 2、之前 → 1。
+  //     註解的「n／32、第 d 天」是量到的達成人數與達成日中位數；新增或改門檻時照這個規則重算。
+  //   revealPct：稱號頁在擁有任何稱號、或任一系列的計數器到第一個門檻的 revealPct% 時開放（reveal: false 的系列不算 80%，但拿到它的稱號照樣開放）；每條系列只顯示已擁有的＋下一個。
+  //     鎮妖塔不算（使用者 2026-12-12 決定）：塔第 9～14 天就到 136 層，但第一個稱號要第 54～60 天；其他四條 80% 時開放是第 41～50 天（2 小時）／38～47 天（4 小時）。
+  //   counter：asc 飛升次數、temper 淬體等級、pact 魂契等級、tower 鎮妖塔最高層、refine 煉化總星數
+  titles: {
+    revealPct: 80,
+    ladders: [
+      { id: 'asc', name: '飛升', unit: '次', tiers: [
+        { id: 'asc30', at: 30, name: '凌雲客', grade: 1 }, // 32／32、第 60 天
+        { id: 'asc35', at: 35, name: '九霄行者', grade: 1 }, // 32／32、第 70 天
+        { id: 'asc40', at: 40, name: '天階使者', grade: 2 }, // 32／32、第 80 天
+        { id: 'asc45', at: 45, name: '登仙者', grade: 3 }, // 17／32
+      ] },
+      { id: 'temper', name: '淬體', unit: '級', tiers: [
+        { id: 'temper45', at: 45, name: '煉骨', grade: 1 }, // 32／32、第 64 天
+        { id: 'temper60', at: 60, name: '煉體', grade: 2 }, // 32／32、第 77 天
+        { id: 'temper70', at: 70, name: '淬髓', grade: 2 }, // 30／32
+      ] },
+      { id: 'pact', name: '魂契', unit: '級', tiers: [
+        { id: 'pact13', at: 13, name: '訂契', grade: 1 }, // 32／32、第 65 天
+        { id: 'pact15', at: 15, name: '結契', grade: 1 }, // 32／32、第 73 天
+        { id: 'pact18', at: 18, name: '靈契師', grade: 3 }, // 20／32
+        { id: 'pact19', at: 19, name: '契約者', grade: 3 }, // 11／32
+      ] },
+      { id: 'tower', name: '鎮妖塔', unit: '層', reveal: false, tiers: [
+        { id: 'tower170', at: 170, name: '登塔者', grade: 1 }, // 32／32、第 62 天
+        { id: 'tower175', at: 175, name: '鎮妖客', grade: 1 }, // 32／32、第 73 天
+        { id: 'tower180', at: 180, name: '伏魔使', grade: 4 }, // 1／32
+      ] },
+      { id: 'refine', name: '煉化', unit: '星', tiers: [
+        { id: 'refine48', at: 48, name: '煉化入門', grade: 1 }, // 32／32、第 66 天
+        { id: 'refine52', at: 52, name: '爐火純青', grade: 2 }, // 32／32、第 78 天
+        { id: 'refine54', at: 54, name: '點石成金', grade: 2 }, // 32／32、第 83 天
+        { id: 'refine56', at: 56, name: '神品宗師', grade: 3 }, // 17／32
+      ] },
+    ],
+  },
 
   // ---------- 存檔保護（路線圖 C1，PLAN.md 2.26；backup.js） ----------
   //   自動備份：最多 slots 份（最舊的先刪），每 intervalMinutes 分鐘在線一份、每天第一次上線一份；存在 localStorage 的 autoKey

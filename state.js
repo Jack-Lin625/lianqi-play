@@ -63,6 +63,7 @@ function createDefaultState() {
       // 掃蕩用的最佳紀錄：gold { 難度: 靈石 }、key { 難度: 波數 }、worldBoss 達到的區間數
       records: { gold: {}, key: {}, worldBoss: 0 },
     },
+    title: '', // 佩戴中的稱號 id（v24；title.js，'' = 沒戴）
     lastOnline: Date.now(),
     offlineReward: null, // 尚未領取的離線收益 { minutes, gold, keys, basis }
     onlineRate: { gold: 0, keys: 0, samples: 0 }, // 最近在線時主線每分鐘收益（移動平均）
@@ -542,6 +543,10 @@ const SAVE_MIGRATIONS = {
     if (!isPlainObject(data.ascension)) return; // 沒有飛升資料：fillDefaults 補上整份預設值
     if (typeof data.ascension.temper !== 'number') data.ascension.temper = 0;
   },
+  // v23 → v24（PLAN.md 2.47）：稱號（title = 佩戴中的稱號 id，沒戴是 ''；擁有權由計數器推算、不存檔，所以沒有贈禮也沒有補發）
+  24: (data) => {
+    data.title = '';
+  },
 };
 
 /**
@@ -613,7 +618,7 @@ function parseSaveText(raw, backupOld = false) {
   if (!isPlainObject(data) || typeof data.gold !== 'number' || !isPlainObject(data.equipped)) throw new Error('這不是本遊戲的存檔');
   assertSaveNotTooNew(data);
   if (backupOld && (typeof data.version !== 'number' || data.version < CONFIG.save.version)) backupOldSave(raw, data.version || 1);
-  return normalizeCosmetics(fillDefaults(migrateSave(data), createDefaultState()));
+  return normalizeTitle(normalizeCosmetics(fillDefaults(migrateSave(data), createDefaultState())));
 }
 
 /**
@@ -725,7 +730,7 @@ function importSave(text) {
     return { ok: false, error: e.message };
   }
   try {
-    state = normalizeCosmetics(fillDefaults(migrateSave(sanitizeSaveStrings(data)), createDefaultState()));
+    state = normalizeTitle(normalizeCosmetics(fillDefaults(migrateSave(sanitizeSaveStrings(data)), createDefaultState())));
   } catch (e) {
     return { ok: false, error: '存檔內容有誤，無法升級到目前的版本' };
   }

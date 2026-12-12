@@ -5348,9 +5348,17 @@ body.slowmo .float-num {
 }
 
 .ascend-badge {
+  position: relative;
   cursor: pointer;
   color: var(--gold-hi);
   border-color: var(--gold);
+}
+
+/* badge is only 23px tall; a transparent pseudo-element enlarges the tap area to 40px+ */
+.ascend-badge::after {
+  content: '';
+  position: absolute;
+  inset: -10px -6px;
 }
 
 .trib-tag {
@@ -5642,6 +5650,7 @@ small {
 
 /* 魂契里程碑（v1.10，PLAN.md 2.46） */
 .pact-ms-list {
+  grid-column: 1 / -1; /* beside the egg it was only about 224px wide: span the whole card */
   list-style: none;
   margin: 8px 0 0;
   padding: 0;
@@ -5670,4 +5679,69 @@ small {
 }
 .cultivate-card .pact-btns {
   margin-top: 6px;
+}
+
+/* narrow screens: tower card has 3 helper buttons; enter button takes a full row, helpers wrap below (were 60px wide each at 320px) */
+@media (max-width: 400px) {
+  .dg-btns:has([data-tower-quick]) {
+    flex-wrap: wrap;
+  }
+  .dg-btns:has([data-tower-quick]) .btn-dg {
+    flex: 1 1 100%;
+  }
+  .dg-btns:has([data-tower-quick]) .dg-sweep {
+    flex: 1 1 28%;
+    margin-top: 0;
+  }
+}
+
+/* ---------- 稱號（v1.11，PLAN.md 2.47） ---------- */
+.hero-name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+}
+.hero-name-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.title-tag {
+  display: inline-block;
+  flex: 0 0 auto;
+  padding: 0 6px;
+  font-family: var(--font-title);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+  white-space: nowrap;
+  border-radius: 3px;
+  border: 1px solid var(--tag-line, var(--paper-line));
+  color: var(--tag-ink, var(--ink-soft));
+  background: var(--tag-bg, transparent);
+  box-shadow: var(--tag-glow, none);
+}
+/* 一階：素色（淡墨）；二階：青玉；三階：金；四階：紅底金邊加光暈 */
+.title-g1 { --tag-ink: #5b6b62; --tag-line: rgba(91, 107, 98, 0.55); }
+.title-g2 { --tag-ink: #1f6b49; --tag-line: #2f7a52; --tag-bg: rgba(47, 122, 82, 0.1); }
+.title-g3 { --tag-ink: #7d5a16; --tag-line: #b89155; --tag-bg: rgba(224, 195, 137, 0.35); border-width: 1.5px; }
+.title-g4 { --tag-ink: #f7e8c2; --tag-line: var(--gold-hi); --tag-bg: linear-gradient(135deg, var(--cinnabar-hi), var(--cinnabar-dk)); --tag-glow: 0 0 6px rgba(224, 195, 137, 0.65); border-width: 2px; }
+.title-head .title-now { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 40px; }
+.title-none { color: var(--ink-soft); font-size: 13px; }
+.title-note { margin: 4px 0 0; font-size: 12px; color: var(--ink-soft); }
+.title-prog { height: 6px; margin: 4px 0; background: rgba(125, 99, 56, 0.2); border-radius: 3px; overflow: hidden; }
+.title-prog-fill { height: 100%; background: var(--jade); }
+.title-prog-text { font-size: 12px; color: var(--ink-soft); margin-bottom: 6px; }
+.title-row { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 2px 0; border-top: 1px dashed var(--paper-line); }
+.title-row.locked .title-tag { opacity: 0.55; }
+.title-cond { flex: 1 1 0; min-width: 0; font-size: 13px; }
+.title-need { font-size: 12px; color: var(--ink-soft); white-space: nowrap; }
+.title-btn { width: auto; min-width: 64px; min-height: 40px; margin: 0; padding: 0 12px; flex: 0 0 auto; }
+
+/* 子分頁變成 5 個（修士：道途、靈獸、強化、飛升、稱號）後，320px 寬度要縮小間距才放得下 */
+@media (max-width: 359px) {
+  #subnav { gap: 4px; }
+  .sub-btn { min-width: 0; padding: 0 4px; font-size: 14px; }
 }
